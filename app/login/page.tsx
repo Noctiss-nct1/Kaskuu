@@ -7,6 +7,8 @@ export const metadata = { title: "Masuk" };
 
 const ERRORS: Record<string, string> = {
   gagal: "Masuk gagal. Coba lagi.",
+  terkonfirmasi: "Email Anda sudah terkonfirmasi. Silakan masuk dengan email dan PIN yang tadi dibuat.",
+  kedaluwarsa: "Tautan konfirmasi sudah kedaluwarsa. Daftar lagi untuk mendapat tautan baru.",
 };
 
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -23,7 +25,10 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
         </div>
         <div className="card">
           {err && (
-            <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+            <p
+              role="alert"
+              className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${err === "terkonfirmasi" ? "bg-blue-50 text-blue-800" : "bg-red-50 text-red-700"}`}
+            >
               {ERRORS[err] ?? ERRORS.gagal}
             </p>
           )}

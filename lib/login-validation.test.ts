@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeAuthError, validateLogin } from "./login-validation";
+import { describeAuthError, describeSignUpError, validateLogin, validateSignup } from "./login-validation";
 
 describe("validateLogin", () => {
   it("menerima email dan PIN yang benar", () => {
@@ -37,5 +37,37 @@ describe("describeAuthError", () => {
     const r = describeAuthError({ status: 0, message: "Failed to fetch" });
     expect(r.message).toMatch(/terhubung/);
     expect(r.resetCaptcha).toBe(false);
+  });
+});
+
+describe("validateSignup", () => {
+  it("menerima data yang benar", () => {
+    expect(validateSignup("a@b.co", "123456", "123456")).toEqual({});
+  });
+  it("PIN yang diulang harus sama", () => {
+    expect(validateSignup("a@b.co", "123456", "123457").pin2).toBe("PIN tidak sama.");
+    expect(validateSignup("a@b.co", "123456", "").pin2).toMatch(/Ulangi/);
+  });
+  it("PIN pendek ditandai di kolom pertama, bukan kolom ulang", () => {
+    const r = validateSignup("a@b.co", "123", "123");
+    expect(r.pin).toMatch(/minimal 6/);
+    expect(r.pin2).toBeUndefined();
+  });
+});
+
+describe("describeSignUpError", () => {
+  it("email sudah terdaftar tidak membuka informasi ke pengguna", () => {
+    const r = describeSignUpError({ code: "user_already_exists", message: "User already registered", status: 422 });
+    expect(r.alreadyRegistered).toBe(true);
+    expect(r.message).toBe("");
+  });
+  it("PIN lemah menandai kolom PIN", () => {
+    expect(describeSignUpError({ code: "weak_password", status: 422, message: "x" }).fields).toEqual(["pin"]);
+  });
+  it("batas pengiriman email", () => {
+    expect(describeSignUpError({ code: "over_email_send_rate_limit", status: 429 }).message).toMatch(/Terlalu banyak/);
+  });
+  it("galat tak dikenal memakai kata 'Pendaftaran', bukan 'Masuk'", () => {
+    expect(describeSignUpError({ status: 500, message: "boom" }).message).toMatch(/^Pendaftaran gagal/);
   });
 });

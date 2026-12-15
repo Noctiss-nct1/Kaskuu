@@ -3,35 +3,122 @@
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Turnstile } from "@/components/turnstile";
-import { describeAuthError, validateLogin, type LoginFieldErrors } from "@/lib/login-validation";
+import {
+  describeAuthError,
+  describeSignUpError,
+  validateLogin,
+  validateSignup,
+  type LoginFieldErrors,
+} from "@/lib/login-validation";
 import { createClient } from "@/lib/supabase/browser";
 
 const INVALID = "aria-invalid:border-red-600 aria-invalid:bg-red-50/40 aria-invalid:focus:outline-red-600/30";
 
+type Mode = "masuk" | "daftar";
+
+/** Kolom PIN dengan tombol mata. `error` berisi pesan; spasi tunggal = tandai merah tanpa pesan. */
+function PinField({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  show,
+  onToggle,
+  autoComplete,
+  inputRef,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  show: boolean;
+  onToggle: () => void;
+  autoComplete: string;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  const msg = error?.trim();
+  return (
+    <div>
+      <label htmlFor={id} className="label">{label}</label>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          id={id}
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={msg ? `${id}-error` : undefined}
+          className={`input pr-12 ${INVALID}`}
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={show ? "Sembunyikan PIN" : "Tampilkan PIN"}
+          aria-pressed={show}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-600 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-blue-600"
+        >
+          <Icon name={show ? "eyeOff" : "eye"} />
+        </button>
+      </div>
+      {msg && <p id={`${id}-error`} className="mt-1 text-xs font-medium text-red-700">{msg}</p>}
+    </div>
+  );
+}
+
 export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: string; googleEnabled: boolean; turnstileSiteKey: string }) {
+  const [mode, setMode] = useState<Mode>("masuk");
   const [email, setEmail] = useState("");
   const [pin, setPin] = useState("");
+  const [pin2, setPin2] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaDown, setCaptchaDown] = useState(false);
   const [captchaReset, setCaptchaReset] = useState(0);
   const emailRef = useRef<HTMLInputElement>(null);
   const pinRef = useRef<HTMLInputElement>(null);
+  const pin2Ref = useRef<HTMLInputElement>(null);
 
   const needsCaptcha = turnstileSiteKey !== "";
+  const signup = mode === "daftar";
 
-  async function withPin(e: React.FormEvent) {
+  function switchMode(m: Mode) {
+    if (m === mode) return;
+    setMode(m);
+    setFieldErrors({});
+    setFormError(null);
+    setPin2("");
+  }
+
+  function clear(field: keyof LoginFieldErrors) {
+    setFieldErrors((f) => ({ ...f, [field]: undefined }));
+    setFormError(null);
+  }
+
+  /** Spasi tunggal = kolom ditandai merah tanpa pesan sendiri (pesannya ada di kotak galat umum). */
+  function markFields(fields: Array<"email" | "pin">): LoginFieldErrors {
+    return { email: fields.includes("email") ? " " : undefined, pin: fields.includes("pin") ? " " : undefined };
+  }
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setFormError(null);
 
-    const errors = validateLogin(email, pin);
+    const errors = signup ? validateSignup(email, pin, pin2) : validateLogin(email, pin);
     setFieldErrors(errors);
-    if (errors.email || errors.pin) {
-      (errors.email ? emailRef : pinRef).current?.focus();
+    if (errors.email || errors.pin || errors.pin2) {
+      (errors.email ? emailRef : errors.pin ? pinRef : pin2Ref).current?.focus();
       return;
     }
     if (needsCaptcha && !captcha) {
@@ -40,15 +127,47 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
     }
 
     setBusy(true);
-    const { error } = await createClient().auth.signInWithPassword({
+    const supabase = createClient();
+    const captchaToken = needsCaptcha ? (captcha ?? undefined) : undefined;
+
+    if (signup) {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password: pin,
+        options: {
+          // `via=email` membuat callback tahu ini tautan konfirmasi (untuk pesan galat yang tepat).
+          emailRedirectTo: `${location.origin}/auth/callback?via=email&next=${encodeURIComponent(next)}`,
+          captchaToken,
+        },
+      });
+      const f = error ? describeSignUpError(error) : null;
+      // Email yang sudah terdaftar diperlakukan sama seperti sukses: tidak membocorkan siapa yang punya akun.
+      if (!error || f?.alreadyRegistered) {
+        if (data?.session) {
+          window.location.assign(next); // bila konfirmasi email dimatikan di Supabase
+          return;
+        }
+        setSentTo(email.trim());
+        setBusy(false);
+        return;
+      }
+      setFormError(f!.message);
+      setFieldErrors(markFields(f!.fields));
+      if (f!.resetCaptcha && needsCaptcha) setCaptchaReset((n) => n + 1);
+      setBusy(false);
+      (f!.fields.includes("email") ? emailRef : f!.fields.includes("pin") ? pinRef : null)?.current?.focus();
+      return;
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password: pin,
-      options: needsCaptcha ? { captchaToken: captcha ?? undefined } : undefined,
+      options: captchaToken ? { captchaToken } : undefined,
     });
     if (error) {
       const f = describeAuthError(error);
       setFormError(f.message);
-      setFieldErrors({ email: f.fields.includes("email") ? " " : undefined, pin: f.fields.includes("pin") ? " " : undefined });
+      setFieldErrors(markFields(f.fields));
       if (f.resetCaptcha && needsCaptcha) setCaptchaReset((n) => n + 1);
       setBusy(false);
       (f.fields.includes("email") ? emailRef : f.fields.includes("pin") ? pinRef : null)?.current?.focus();
@@ -72,11 +191,49 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
   }
 
   const emailMsg = fieldErrors.email?.trim();
-  const pinMsg = fieldErrors.pin?.trim();
+
+  if (sentTo) {
+    return (
+      <div className="space-y-4 text-center" role="status">
+        <div className="mx-auto grid size-12 place-items-center rounded-full bg-green-50 text-green-700">
+          <Icon name="check" className="size-6" />
+        </div>
+        <h2 className="text-lg font-bold text-slate-900">Cek email Anda</h2>
+        <p className="text-sm text-slate-700">
+          Kami mengirim tautan konfirmasi ke <strong className="break-all">{sentTo}</strong>. Buka email itu lalu klik tautannya untuk mengaktifkan akun.
+        </p>
+        <p className="text-xs text-slate-600">
+          Belum masuk setelah beberapa menit? Periksa folder spam. Kalau Anda sudah punya akun, kembali dan pilih <em>Masuk</em>.
+        </p>
+        <button type="button" onClick={() => { setSentTo(null); switchMode("masuk"); setPin(""); }} className="btn-ghost w-full">
+          Kembali ke Masuk
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <form onSubmit={withPin} noValidate className="space-y-3">
+      <div role="tablist" aria-label="Masuk atau daftar" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+        {(["masuk", "daftar"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            id={`tab-${m}`}
+            aria-selected={mode === m}
+            aria-controls="form-auth"
+            onClick={() => switchMode(m)}
+            className={`min-h-10 rounded-lg text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              mode === m ? "bg-white text-blue-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {m === "masuk" ? "Masuk" : "Daftar"}
+          </button>
+        ))}
+      </div>
+
+      <form id="form-auth" role="tabpanel" aria-labelledby={`tab-${mode}`} onSubmit={submit} noValidate className="space-y-3">
         <div>
           <label htmlFor="email" className="label">Email</label>
           <input
@@ -91,52 +248,46 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
-              setFieldErrors((f) => ({ ...f, email: undefined }));
-              setFormError(null);
+              clear("email");
             }}
             aria-invalid={fieldErrors.email ? true : undefined}
             aria-describedby={emailMsg ? "email-error" : undefined}
             className={`input ${INVALID}`}
           />
-          {emailMsg && (
-            <p id="email-error" className="mt-1 text-xs font-medium text-red-700">{emailMsg}</p>
-          )}
+          {emailMsg && <p id="email-error" className="mt-1 text-xs font-medium text-red-700">{emailMsg}</p>}
         </div>
-        <div>
-          <label htmlFor="pin" className="label">PIN</label>
-          <div className="relative">
-            <input
-              ref={pinRef}
-              id="pin"
-              type={showPin ? "text" : "password"}
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={pin}
-              onChange={(e) => {
-                setPin(e.target.value);
-                setFieldErrors((f) => ({ ...f, pin: undefined }));
-                setFormError(null);
-              }}
-              aria-invalid={fieldErrors.pin ? true : undefined}
-              aria-describedby={pinMsg ? "pin-error" : undefined}
-              className={`input pr-12 ${INVALID}`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPin((v) => !v)}
-              aria-label={showPin ? "Sembunyikan PIN" : "Tampilkan PIN"}
-              aria-pressed={showPin}
-              className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-600 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-blue-600"
-            >
-              <Icon name={showPin ? "eyeOff" : "eye"} />
-            </button>
-          </div>
-          {pinMsg && (
-            <p id="pin-error" className="mt-1 text-xs font-medium text-red-700">{pinMsg}</p>
-          )}
-        </div>
+
+        <PinField
+          id="pin"
+          label={signup ? "Buat PIN (minimal 6 karakter)" : "PIN"}
+          value={pin}
+          onChange={(v) => {
+            setPin(v);
+            clear("pin");
+          }}
+          error={fieldErrors.pin}
+          show={showPin}
+          onToggle={() => setShowPin((v) => !v)}
+          autoComplete={signup ? "new-password" : "current-password"}
+          inputRef={pinRef}
+        />
+
+        {signup && (
+          <PinField
+            id="pin2"
+            label="Ulangi PIN"
+            value={pin2}
+            onChange={(v) => {
+              setPin2(v);
+              clear("pin2");
+            }}
+            error={fieldErrors.pin2}
+            show={showPin}
+            onToggle={() => setShowPin((v) => !v)}
+            autoComplete="new-password"
+            inputRef={pin2Ref}
+          />
+        )}
 
         {needsCaptcha && (
           <div>
@@ -153,9 +304,13 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{formError}</p>
         )}
         <button type="submit" disabled={busy || (needsCaptcha && !captcha)} className="btn-primary w-full">
-          {busy ? "Masuk…" : "Masuk"}
+          {busy ? (signup ? "Mendaftar…" : "Masuk…") : signup ? "Daftar" : "Masuk"}
         </button>
+        {signup && (
+          <p className="text-center text-xs text-slate-600">Kami akan mengirim tautan konfirmasi ke email Anda.</p>
+        )}
       </form>
+
       {googleEnabled && (
         <>
           <div className="flex items-center gap-3" role="separator" aria-label="atau">
