@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LoginForm } from "@/components/login-form";
 import { one } from "@/lib/data";
 import { safeNext } from "@/lib/safe-next";
@@ -31,7 +32,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
             turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? ""}
           />
         </div>
-        <p className="mt-4 text-center text-xs text-slate-600">Data setiap akun terpisah dan hanya bisa dilihat pemiliknya. Dilindungi Cloudflare Turnstile.</p>
+        <p className="mt-4 text-center text-xs text-slate-600">Data setiap akun terpisah dan hanya bisa dilihat pemiliknya. Dilindungi Cloudflare Turnstile.{" "}
+          <Link href="/privasi" className="font-medium text-blue-800 underline underline-offset-2">Kebijakan Privasi</Link>
+        </p>
       </div>
     </main>
   );
