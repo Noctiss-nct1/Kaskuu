@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const err = one(sp.error);
+  const turnstile = (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "") !== "";
   return (
     <main className="grid min-h-dvh place-items-center bg-blue-50 px-4 py-10">
       <div className="w-full max-w-sm">
@@ -32,7 +33,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
             turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? ""}
           />
         </div>
-        <p className="mt-4 text-center text-xs text-slate-600">Data setiap akun terpisah dan hanya bisa dilihat pemiliknya. Dilindungi Cloudflare Turnstile.{" "}
+        <p className="mt-4 text-center text-xs text-slate-600">Data setiap akun terpisah dan hanya bisa dilihat pemiliknya.{turnstile ? " Dilindungi Cloudflare Turnstile." : ""}{" "}
           <Link href="/privasi" className="font-medium text-blue-800 underline underline-offset-2">Kebijakan Privasi</Link>
         </p>
       </div>
