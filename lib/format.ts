@@ -1,0 +1,127 @@
+// Format uang & tanggal. Semua tanggal ditampilkan dalam WIB (Asia/Jakarta, UTC+7, tanpa DST).
+
+const WIB_OFFSET_MS = 7 * 3600 * 1000;
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const MONTHS_LONG = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+const DAYS_SHORT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+const nf = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
+
+/** 1250000 → "Rp 1.250.000" (negatif: "−Rp 1.000") */
+export function rupiah(n: number): string {
+  const v = Math.round(n);
+  return `${v < 0 ? "−" : ""}Rp ${nf.format(Math.abs(v))}`;
+}
+
+/** Angka ringkas untuk sumbu grafik: 1.500.000 → "1,5 jt" */
+export function rupiahCompact(n: number): string {
+  const a = Math.abs(n);
+  const s = n < 0 ? "−" : "";
+  if (a >= 1_000_000_000) return `${s}${(a / 1_000_000_000).toFixed(1).replace(".", ",")} M`;
+  if (a >= 1_000_000) return `${s}${(a / 1_000_000).toFixed(1).replace(".", ",").replace(/,0$/, "")} jt`;
+  if (a >= 1_000) return `${s}${Math.round(a / 1_000)} rb`;
+  return `${s}${a}`;
+}
+
+/** Bagian-bagian tanggal dalam WIB. */
+export function wib(d: Date | string) {
+  const t = new Date(d instanceof Date ? d.getTime() : Date.parse(d));
+  const s = new Date(t.getTime() + WIB_OFFSET_MS);
+  return {
+    y: s.getUTCFullYear(),
+    m: s.getUTCMonth() + 1,
+    d: s.getUTCDate(),
+    hh: s.getUTCHours(),
+    mm: s.getUTCMinutes(),
+    ss: s.getUTCSeconds(),
+    dow: s.getUTCDay(),
+  };
+}
+
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+/** "2026-12-15" (hari menurut WIB) */
+export function dayKey(d: Date | string): string {
+  const w = wib(d);
+  return `${w.y}-${p2(w.m)}-${p2(w.d)}`;
+}
+
+/** "2026-12" (bulan menurut WIB) */
+export function monthKey(d: Date | string): string {
+  const w = wib(d);
+  return `${w.y}-${p2(w.m)}`;
+}
+
+/** Awal hari/bulan WIB sebagai Date (UTC instant). */
+export function startOfWibDay(key: string): Date {
+  return new Date(`${key}T00:00:00+07:00`);
+}
+export function startOfWibMonth(ym: string): Date {
+  return new Date(`${ym}-01T00:00:00+07:00`);
+}
+
+export function addMonths(ym: string, delta: number): string {
+  const [y, m] = ym.split("-").map(Number);
+  const idx = y * 12 + (m - 1) + delta;
+  return `${Math.floor(idx / 12)}-${p2((idx % 12) + 1)}`;
+}
+
+export function isMonthKey(s: string | undefined | null): s is string {
+  return !!s && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+}
+
+export function monthLabel(ym: string, short = false): string {
+  const [y, m] = ym.split("-").map(Number);
+  return short ? `${MONTHS_SHORT[m - 1]} ${String(y).slice(2)}` : `${MONTHS_LONG[m - 1]} ${y}`;
+}
+
+/** "Sen, 14 Des 2026" */
+export function fmtDay(d: Date | string): string {
+  const w = wib(d);
+  return `${DAYS_SHORT[w.dow]}, ${w.d} ${MONTHS_SHORT[w.m - 1]} ${w.y}`;
+}
+
+/** "14 Des 2026" */
+export function fmtDate(d: Date | string): string {
+  const w = wib(d);
+  return `${w.d} ${MONTHS_SHORT[w.m - 1]} ${w.y}`;
+}
+
+/** "07:01" */
+export function fmtTime(d: Date | string): string {
+  const w = wib(d);
+  return `${p2(w.hh)}:${p2(w.mm)}`;
+}
+
+export function fmtDateTime(d: Date | string): string {
+  return `${fmtDate(d)} ${fmtTime(d)}`;
+}
+
+/** Nilai untuk <input type="datetime-local"> dalam WIB: "2026-12-15T07:01" */
+export function toWibInput(d: Date | string): string {
+  const w = wib(d);
+  return `${w.y}-${p2(w.m)}-${p2(w.d)}T${p2(w.hh)}:${p2(w.mm)}`;
+}
+
+/** Kebalikannya: "2026-12-15T07:01" (WIB) → ISO UTC. null bila tidak valid. */
+export function fromWibInput(s: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return null;
+  const d = new Date(`${s}:00+07:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** "baru saja", "5 menit lalu", "3 jam lalu", atau tanggal. */
+export function timeAgo(d: Date | string, now = Date.now()): string {
+  const diff = Math.max(0, now - new Date(d).getTime());
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return "baru saja";
+  if (min < 60) return `${min} menit lalu`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr} jam lalu`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return `${day} hari lalu`;
+  return fmtDate(d);
+}

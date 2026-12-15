@@ -1,0 +1,85 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Icon } from "@/components/icons";
+import { EditTxn } from "@/components/edit-txn";
+import { SubmitButton } from "@/components/action-form";
+import { deleteTransaction } from "@/lib/actions";
+import { decryptText } from "@/lib/crypto";
+import { getAccounts, getCategories, getSession } from "@/lib/data";
+import { fmtDateTime } from "@/lib/format";
+import { SOURCE_LABEL, type RawMessage, type Transaction } from "@/lib/types";
+
+export const metadata = { title: "Ubah transaksi" };
+
+export default async function UbahTransaksi({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { supabase } = await getSession();
+  const [accounts, categories, { data }] = await Promise.all([
+    getAccounts(),
+    getCategories(),
+    supabase.from("transactions").select("*").eq("id", id).maybeSingle(),
+  ]);
+  if (!data) notFound();
+  const t = data as Transaction;
+
+  // Jejak sumber (A6): tampilkan teks asli untuk transaksi otomatis.
+  let raw: Pick<RawMessage, "sender" | "subject" | "received_at" | "channel"> | null = null;
+  let rawText: string | null = null;
+  if (t.raw_message_id) {
+    const { data: r } = await supabase
+      .from("raw_messages").select("sender,subject,received_at,channel,body_enc").eq("id", t.raw_message_id).maybeSingle();
+    if (r) {
+      raw = r;
+      rawText = decryptText(r.body_enc);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md stagger space-y-4">
+      <header className="flex items-center justify-between">
+        <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
+          <Icon name="chevron" className="size-4 rotate-180" /> Transaksi
+        </Link>
+        <span className="text-xs text-slate-600">
+          Sumber: <strong>{SOURCE_LABEL[t.source]}</strong>
+          {t.status === "perlu_ditinjau" && " · menunggu persetujuan"}
+        </span>
+      </header>
+
+      <h1 className="text-xl font-bold">{t.status === "perlu_ditinjau" ? "Tinjau & setujui" : "Ubah transaksi"}</h1>
+
+      <div className="card">
+        <EditTxn
+          accounts={accounts}
+          categories={categories}
+          initial={{
+            id: t.id, type: t.type, amount: Number(t.amount), account_id: t.account_id, category_id: t.category_id,
+            occurred_at: t.occurred_at, merchant: t.merchant, note: t.note,
+          }}
+        />
+      </div>
+
+      {raw && (
+        <details className="card">
+          <summary className="cursor-pointer select-none text-sm font-semibold">Teks asli dari {raw.sender ?? "pesan yang dibagikan"}</summary>
+          <p className="mt-2 text-xs text-slate-600">
+            Diterima {fmtDateTime(raw.received_at)}
+            {raw.subject ? ` · ${raw.subject}` : ""}. OTP, tautan, dan nomor panjang sudah disamarkan.
+          </p>
+          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-800">
+            {rawText ?? "(Teks asli sudah dihapus atau tidak bisa dibuka.)"}
+          </pre>
+        </details>
+      )}
+
+      <form action={deleteTransaction}>
+        <input type="hidden" name="id" value={t.id} />
+        <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
+          <Icon name="trash" className="size-4" /> Hapus transaksi
+        </SubmitButton>
+        <p className="mt-2 text-center text-xs text-slate-600">Saldo akun dihitung ulang otomatis.</p>
+      </form>
+    </div>
+  );
+}

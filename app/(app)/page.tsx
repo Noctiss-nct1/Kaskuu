@@ -1,0 +1,176 @@
+import Link from "next/link";
+import { BudgetBar, TrendChart } from "@/components/charts";
+import { Icon } from "@/components/icons";
+import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
+import { getAccounts, getPendingCount, getSession, pageAll } from "@/lib/data";
+import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfWibDay, startOfWibMonth } from "@/lib/format";
+
+export const metadata = { title: "Beranda" };
+
+export default async function Dashboard() {
+  const { supabase } = await getSession();
+  const now = new Date();
+  const ym = monthKey(now);
+  const monthStart = startOfWibMonth(ym).toISOString();
+  const todayKey = dayKey(now);
+  const trendStart = startOfWibDay(dayKey(new Date(now.getTime() - 29 * 86_400_000)));
+
+  const [accounts, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
+    getAccounts(),
+    getPendingCount(),
+    pageAll<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b) =>
+      supabase.from("transactions").select("type,amount,category_id")
+        .eq("status", "tercatat").gte("occurred_at", monthStart).lte("occurred_at", now.toISOString())
+        .order("occurred_at").order("id").range(a, b),
+    ),
+    pageAll<{ type: "masuk" | "keluar"; amount: number; occurred_at: string; account_id: string }>((a, b) =>
+      supabase.from("transactions").select("type,amount,occurred_at,account_id")
+        .eq("status", "tercatat").gte("occurred_at", trendStart.toISOString()).lte("occurred_at", now.toISOString())
+        .order("occurred_at").order("id").range(a, b),
+    ),
+    supabase.from("transactions").select(TXN_SELECT).eq("status", "tercatat")
+      .order("occurred_at", { ascending: false }).limit(5),
+    supabase.from("budgets").select("id,category_id,monthly_limit,categories(name,icon)"),
+  ]);
+
+  const live = accounts.filter((a) => !a.archived);
+  const liveIds = new Set(live.map((a) => a.id));
+  const total = live.reduce((s, a) => s + a.balance, 0);
+  const masuk = monthRows.filter((t) => t.type === "masuk").reduce((s, t) => s + Number(t.amount), 0);
+  const keluar = monthRows.filter((t) => t.type === "keluar").reduce((s, t) => s + Number(t.amount), 0);
+
+  // Saldo akhir tiap hari, dihitung mundur dari saldo sekarang.
+  const days: string[] = [];
+  for (let i = 29; i >= 0; i--) days.push(dayKey(new Date(now.getTime() - i * 86_400_000)));
+  const net = new Map<string, number>();
+  for (const t of trendRows) {
+    if (!liveIds.has(t.account_id)) continue;
+    const k = dayKey(t.occurred_at);
+    net.set(k, (net.get(k) ?? 0) + (t.type === "masuk" ? 1 : -1) * Number(t.amount));
+  }
+  const series: number[] = new Array(days.length);
+  let running = total;
+  for (let i = days.length - 1; i >= 0; i--) {
+    series[i] = running;
+    running -= net.get(days[i]) ?? 0;
+  }
+
+  // Anggaran yang sudah ≥ 80%
+  const spent = new Map<string, number>();
+  for (const t of monthRows) if (t.type === "keluar" && t.category_id) spent.set(t.category_id, (spent.get(t.category_id) ?? 0) + Number(t.amount));
+  const alerts = ((budgetsRes.data ?? []) as unknown as {
+    id: string; category_id: string; monthly_limit: number; categories: { name: string; icon: string } | null;
+  }[])
+    .map((b) => ({ ...b, used: spent.get(b.category_id) ?? 0 }))
+    .filter((b) => b.used >= Number(b.monthly_limit) * 0.8)
+    .sort((a, b) => b.used / b.monthly_limit - a.used / a.monthly_limit);
+
+  const recent = (recentRes.data ?? []) as TxnRowData[];
+
+  return (
+    <div className="stagger space-y-4">
+      <header>
+        <p className="text-xs font-medium text-slate-600">{monthLabel(ym)}</p>
+        <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
+      </header>
+
+      {live.length === 0 ? (
+        <section className="card border-blue-200 bg-blue-50">
+          <h2 className="font-semibold text-blue-800">Mulai dengan membuat akun</h2>
+          <p className="mt-1 text-sm text-slate-700">
+            Akun adalah tempat uangmu berada: rekening bank, e-wallet, atau tunai. Isi saldo awalnya supaya saldo di sini cocok dengan saldo bank.
+          </p>
+          <Link href="/pengaturan#akun" className="btn-primary mt-3">Buat akun pertama</Link>
+        </section>
+      ) : (
+        <section className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-sm" aria-label="Total saldo">
+          <p className="text-sm font-medium text-blue-100">Total saldo</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
+          <p className="mt-2 text-sm text-blue-100">
+            Bulan ini bersih{" "}
+            <span className="font-semibold text-white">
+              {masuk - keluar >= 0 ? "+" : "−"}
+              {rupiah(Math.abs(masuk - keluar))}
+            </span>
+          </p>
+        </section>
+      )}
+
+      {pending > 0 && (
+        <Link
+          href="/tinjau"
+          className="flex min-h-12 items-center gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900"
+        >
+          <Icon name="inbox" />
+          <span className="flex-1">{pending} transaksi otomatis perlu ditinjau</span>
+          <Icon name="chevron" className="size-4" />
+        </Link>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <section className="card" aria-label="Pemasukan bulan ini">
+          <p className="text-xs font-medium text-slate-600">Pemasukan bulan ini</p>
+          <p className="mt-1"><Amount type="masuk" value={masuk} className="text-base" /></p>
+        </section>
+        <section className="card" aria-label="Pengeluaran bulan ini">
+          <p className="text-xs font-medium text-slate-600">Pengeluaran bulan ini</p>
+          <p className="mt-1"><Amount type="keluar" value={keluar} className="text-base" /></p>
+        </section>
+      </div>
+
+      {alerts.length > 0 && (
+        <section className="card space-y-3" aria-label="Anggaran hampir habis">
+          <h2 className="text-sm font-semibold">Anggaran perlu perhatian</h2>
+          {alerts.map((b) => (
+            <div key={b.id}>
+              <div className="mb-1 flex justify-between text-sm">
+                <span>{b.categories?.icon} {b.categories?.name}</span>
+                <span className={`font-semibold ${b.used >= b.monthly_limit ? "text-red-600" : "text-amber-800"}`}>
+                  {Math.round((b.used / b.monthly_limit) * 100)}%{b.used >= b.monthly_limit ? " · melebihi batas" : ""}
+                </span>
+              </div>
+              <BudgetBar used={b.used} limit={Number(b.monthly_limit)} />
+              <p className="mt-1 text-xs text-slate-600">{rupiah(b.used)} dari {rupiah(Number(b.monthly_limit))}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {live.length > 0 && (
+        <>
+          <section className="card" aria-label="Tren saldo 30 hari">
+            <h2 className="mb-2 text-sm font-semibold">Tren saldo 30 hari</h2>
+            <TrendChart values={series} labels={[fmtDate(days[0]), fmtDate(todayKey)]} />
+          </section>
+
+          <section className="card" aria-label="Saldo per akun">
+            <h2 className="mb-1 text-sm font-semibold">Akun</h2>
+            <ul className="divide-y divide-slate-100">
+              {live.map((a) => (
+                <li key={a.id} className="flex items-center justify-between py-2.5 text-sm">
+                  <span className="flex items-center gap-2">
+                    <Icon name="wallet" className="size-4 text-blue-600" /> {a.name}
+                    {a.last4 && <span className="text-xs text-slate-600">••{a.last4}</span>}
+                  </span>
+                  <span className="font-semibold tabular-nums">{rupiah(a.balance)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+
+      <section aria-label="Transaksi terbaru">
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Transaksi terbaru</h2>
+          <Link href="/transaksi" className="text-sm font-medium text-blue-600">Lihat semua</Link>
+        </div>
+        {recent.length === 0 ? (
+          <EmptyState title="Belum ada transaksi">Ketuk tombol + di kanan bawah untuk mencatat yang pertama.</EmptyState>
+        ) : (
+          <div className="card !p-1">{recent.map((t) => <TxnRow key={t.id} t={t} />)}</div>
+        )}
+      </section>
+    </div>
+  );
+}

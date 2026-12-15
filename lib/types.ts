@@ -1,0 +1,71 @@
+export type TxnType = "masuk" | "keluar";
+export type TxnStatus = "tercatat" | "perlu_ditinjau" | "diabaikan";
+export type TxnSource = "manual" | "email" | "teks" | "webhook";
+export type AccountKind = "bank" | "ewallet" | "tunai";
+
+export interface Account {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  bank_key: "bca" | "mandiri" | null;
+  last4: string | null;
+  opening_balance: number;
+  archived: boolean;
+}
+
+export interface AccountWithBalance extends Account {
+  balance: number;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  icon: string;
+  type: TxnType;
+}
+
+export interface Transaction {
+  id: string;
+  account_id: string | null;
+  category_id: string | null;
+  type: TxnType;
+  amount: number;
+  occurred_at: string;
+  merchant: string | null;
+  note: string | null;
+  status: TxnStatus;
+  source: TxnSource;
+  bank_key: string | null;
+  source_last4: string | null;
+  ref_bank: string | null;
+  confidence: number | null;
+  raw_message_id: string | null;
+}
+
+export interface Rule {
+  id: string;
+  pattern: string;
+  category_id: string;
+}
+
+export interface Budget {
+  id: string;
+  category_id: string;
+  monthly_limit: number;
+}
+
+export interface RawMessage {
+  id: string;
+  channel: "forward" | "share" | "webhook";
+  sender: string | null;
+  subject: string | null;
+  received_at: string;
+  body_enc: string | null;
+  parse_status: "parsed" | "review" | "unread" | "duplicate" | "ignored";
+  parse_result: { reason?: string } | null;
+}
+
+export const KIND_LABEL: Record<AccountKind, string> = { bank: "Bank", ewallet: "E-wallet", tunai: "Tunai" };
+export const SOURCE_LABEL: Record<TxnSource, string> = {
+  manual: "Manual", email: "Email", teks: "Teks dibagikan", webhook: "Webhook",
+};

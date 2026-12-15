@@ -1,0 +1,217 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { saveTransaction, type ActionState } from "@/lib/actions";
+import { rupiah, toWibInput } from "@/lib/format";
+import type { Account, Category, TxnType } from "@/lib/types";
+import { SubmitButton } from "./action-form";
+import { Icon } from "./icons";
+
+export interface TxnFormInitial {
+  id?: string;
+  type: TxnType;
+  amount: number;
+  account_id: string | null;
+  category_id: string | null;
+  occurred_at: string;
+  merchant: string | null;
+  note: string | null;
+}
+
+const LAST_ACCOUNT_KEY = "kaskuu:last-account";
+const MAX_DIGITS = 12;
+
+/**
+ * Form catat transaksi (F3): tipe → jumlah (keypad besar) → kategori → akun → simpan.
+ * Bisa dipakai di bottom sheet (tambah cepat) dan halaman ubah.
+ */
+export function TxnForm({
+  accounts,
+  categories,
+  initial,
+  onDone,
+}: {
+  accounts: Pick<Account, "id" | "name" | "archived">[];
+  categories: Pick<Category, "id" | "name" | "icon" | "type">[];
+  initial?: TxnFormInitial;
+  onDone?: () => void;
+}) {
+  const live = accounts.filter((a) => !a.archived || a.id === initial?.account_id);
+  const [type, setType] = useState<TxnType>(initial?.type ?? "keluar");
+  const [digits, setDigits] = useState(initial ? String(initial.amount) : "");
+  const [accountId, setAccountId] = useState(initial?.account_id ?? live[0]?.id ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
+  const [when, setWhen] = useState(() => toWibInput(initial?.occurred_at ?? new Date()));
+  const [merchant, setMerchant] = useState(initial?.merchant ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [state, formAction] = useActionState(saveTransaction, {} as ActionState);
+
+  // Ingat akun terakhir yang dipakai supaya mencatat cukup 3 ketukan.
+  useEffect(() => {
+    if (initial?.account_id) return;
+    const last = localStorage.getItem(LAST_ACCOUNT_KEY);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkron dengan localStorage setelah hidrasi
+    if (last && live.some((a) => a.id === last)) setAccountId(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (state.ok) {
+      if (accountId) localStorage.setItem(LAST_ACCOUNT_KEY, accountId);
+      onDone?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  const press = (k: string) =>
+    setDigits((d) => {
+      if (k === "del") return d.slice(0, -1);
+      const next = (d + k).replace(/^0+/, "");
+      return next.length > MAX_DIGITS ? d : next;
+    });
+
+  // Papan ketik fisik: angka & Backspace saat fokus tidak sedang di kolom isian.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === "Backspace") press("del");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const cats = categories.filter((c) => c.type === type);
+  const amount = digits ? Number(digits) : 0;
+
+  return (
+    <form action={formAction} className="space-y-4">
+      {initial?.id && <input type="hidden" name="id" value={initial.id} />}
+      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="amount" value={digits} />
+      <input type="hidden" name="account_id" value={accountId} />
+      <input type="hidden" name="category_id" value={categoryId} />
+
+      <div role="radiogroup" aria-label="Jenis transaksi" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+        {(["keluar", "masuk"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={type === t}
+            onClick={() => {
+              setType(t);
+              setCategoryId("");
+            }}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition ${
+              type === t ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"
+            }`}
+          >
+            <Icon name={t === "masuk" ? "down" : "up"} className="size-4" />
+            {t === "masuk" ? "Pemasukan" : "Pengeluaran"}
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-xl bg-blue-50 px-4 py-3 text-center" aria-live="polite">
+        <p className="text-xs font-medium text-slate-600">Jumlah</p>
+        <p className={`text-3xl font-bold tabular-nums ${amount ? "text-slate-900" : "text-slate-400"}`}>
+          {rupiah(amount)}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Keypad angka">
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "del"].map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => press(k)}
+            aria-label={k === "del" ? "Hapus angka terakhir" : k}
+            className="grid h-14 place-items-center rounded-xl border border-slate-200 bg-white text-xl font-semibold text-slate-900 active:bg-blue-50"
+          >
+            {k === "del" ? <Icon name="backspace" className="size-6" /> : k}
+          </button>
+        ))}
+      </div>
+
+      <fieldset>
+        <legend className="label">Kategori</legend>
+        <div className="flex flex-wrap gap-2">
+          {cats.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={categoryId === c.id}
+              onClick={() => setCategoryId(categoryId === c.id ? "" : c.id)}
+              className={`chip ${categoryId === c.id ? "chip-active" : ""}`}
+            >
+              <span aria-hidden="true">{c.icon}</span> {c.name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="label">Akun</legend>
+        {live.length === 0 ? (
+          <p className="text-sm text-amber-800">
+            Belum ada akun. Buat dulu di Pengaturan → Akun (mis. rekening BCA, e-wallet, atau Tunai).
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {live.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                aria-pressed={accountId === a.id}
+                onClick={() => setAccountId(a.id)}
+                className={`chip ${accountId === a.id ? "chip-active" : ""}`}
+              >
+                {a.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <details open={!!initial?.id} className="rounded-xl border border-slate-200 px-3 py-2">
+        <summary className="min-h-9 cursor-pointer select-none py-1 text-sm font-medium text-slate-700">
+          Tanggal, merchant, catatan
+        </summary>
+        <div className="space-y-3 pb-2 pt-2">
+          <div>
+            <label htmlFor="occurred_at" className="label">Tanggal &amp; waktu (WIB)</label>
+            <input
+              id="occurred_at" name="occurred_at" type="datetime-local"
+              value={when} onChange={(e) => setWhen(e.target.value)} className="input"
+            />
+          </div>
+          <div>
+            <label htmlFor="merchant" className="label">Merchant / pihak lain</label>
+            <input
+              id="merchant" name="merchant" maxLength={120} value={merchant}
+              onChange={(e) => setMerchant(e.target.value)} className="input" placeholder="mis. Indomaret"
+            />
+          </div>
+          <div>
+            <label htmlFor="note" className="label">Catatan</label>
+            <input
+              id="note" name="note" maxLength={300} value={note}
+              onChange={(e) => setNote(e.target.value)} className="input"
+            />
+          </div>
+        </div>
+      </details>
+
+      {state.error && (
+        <p role="alert" className="text-sm font-medium text-red-700">
+          {state.error}
+        </p>
+      )}
+
+      <SubmitButton className="btn-primary w-full">{initial?.id ? "Simpan perubahan" : "Simpan"}</SubmitButton>
+    </form>
+  );
+}
