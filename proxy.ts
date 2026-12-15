@@ -35,7 +35,8 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  // File verifikasi kepemilikan situs Google Search Console (googleXXXXXXXXXXXXXXXX.html) harus terbuka tanpa login.
+  const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/")) || /^\/google[0-9a-f]{16}\.html$/.test(pathname);
 
   if (!user && !isPublic) {
     const login = request.nextUrl.clone();
