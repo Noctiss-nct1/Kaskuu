@@ -230,7 +230,7 @@ export default async function Pengaturan() {
         <p className="text-sm text-slate-700">
           Kaskuu hanya membaca email dari pengirim bank di daftar putih; email lain dibuang tanpa disimpan. Aplikasi tidak pernah meminta PIN, OTP, atau kata sandi m-banking.
           Teks email asli disimpan terenkripsi, dengan OTP, tautan, dan nomor panjang yang sudah disamarkan (rekening hanya 4 digit terakhir). Tidak ada data yang dikirim ke layanan AI.
-          Aplikasi ini dibuat untuk satu pengguna; bila suatu hari dibagikan ke orang lain, tinjau dulu kewajiban UU PDP.
+          Data setiap akun terpisah di database dan hanya bisa dibaca pemiliknya. Anda bisa menghapus seluruh akun dan data kapan saja di bawah ini.
         </p>
         <form action={deleteAllRawTexts}>
           <SubmitButton className="btn-ghost" pendingText="Menghapus…">Hapus semua teks email asli (transaksi tetap ada)</SubmitButton>

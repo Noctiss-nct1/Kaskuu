@@ -1,18 +1,18 @@
 # Kaskuu
 
-Web app pencatat keuangan pribadi (satu pengguna) yang mengisi transaksinya sendiri dari email bank dan teks notifikasi.
+Web app pencatat keuangan pribadi yang mengisi transaksinya sendiri dari email bank dan teks notifikasi.
 Dibuat mengikuti PRD "Web App Pencatat Keuangan Otomatis". Stack: Next.js 16 + Tailwind 4 (PWA), Supabase (Postgres + Auth).
 
 ## Menjalankan
 
 1. **Database** — buat proyek gratis di supabase.com → *SQL Editor* → tempel seluruh isi [`supabase/schema.sql`](supabase/schema.sql) → Run.
-2. **Env** — salin `.env.example` menjadi `.env.local`, isi URL, anon key, service role key, `OWNER_EMAIL`, dan `RAW_ENC_KEY`.
-3. **Akun pemilik** — Supabase → *Authentication → Users → Add user*: email = `OWNER_EMAIL`, password = PIN (min. 6 karakter), centang *Auto confirm*.
-   (Login Google opsional: aktifkan provider Google di Supabase lalu set `NEXT_PUBLIC_GOOGLE_LOGIN=true`.)
-4. `npm install` lalu `npm run dev` → buka http://localhost:3000 → masuk dengan email + PIN.
-5. Buat akun pertama di **Pengaturan → Akun** (isi bank + 4 digit akhir rekening agar email otomatis cocok).
+2. **Env** — salin `.env.example` menjadi `.env.local`, isi URL, anon key, service role key, dan `RAW_ENC_KEY`.
+3. **Login** — siapa pun bisa mendaftar lewat Google; data tiap akun terpisah (RLS). Aktifkan provider Google di Supabase → *Authentication → Providers → Google*, lalu set `NEXT_PUBLIC_GOOGLE_LOGIN=true`. Login email + PIN tetap ada untuk akun yang dibuat di *Authentication → Users → Add user* (centang *Auto confirm*).
+4. **Anti-bot (Cloudflare Turnstile)** — buat widget di dash.cloudflare.com → *Turnstile* (tambahkan domain Vercel Anda). Site Key → `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; Secret Key → Supabase → *Authentication → Attack Protection → Enable CAPTCHA protection → Cloudflare Turnstile*.
+5. `npm install` lalu `npm run dev` → buka http://localhost:3000.
+6. Buat akun pertama di **Pengaturan → Akun** (isi bank + 4 digit akhir rekening agar email otomatis cocok).
 
-Pendaftaran ditutup di dua lapis: trigger database menolak pengguna kedua, dan aplikasi menolak email selain `OWNER_EMAIL`.
+Profil dan kategori bawaan dibuat otomatis oleh trigger database begitu sebuah akun terverifikasi. Akun email yang belum dikonfirmasi tidak membuat data apa pun.
 
 Deploy: Vercel (paket gratis) — isi variabel yang sama di *Environment Variables*.
 

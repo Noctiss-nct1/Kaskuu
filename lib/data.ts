@@ -4,15 +4,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import type { AccountWithBalance, Category } from "./types";
 
-/** Pengguna yang login dan pemilik sah. Selain itu → ke halaman masuk. */
+/** Pengguna yang sedang login. Belum login → ke halaman masuk. Data tiap akun dipisahkan oleh RLS di database. */
 export const getSession = cache(async () => {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const owner = process.env.OWNER_EMAIL?.trim().toLowerCase();
-  if (owner && user.email?.toLowerCase() !== owner) redirect("/auth/keluar?error=bukan-pemilik");
   return { supabase, user };
 });
 

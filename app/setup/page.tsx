@@ -14,13 +14,13 @@ export default function Setup() {
         <li>
           Salin <code className="rounded bg-blue-50 px-1">.env.example</code> menjadi{" "}
           <code className="rounded bg-blue-50 px-1">.env.local</code> dan isi URL, anon key, dan service role key dari
-          <em> Project Settings → API</em>, serta <code>OWNER_EMAIL</code> dan <code>RAW_ENC_KEY</code>.
+          <em> Project Settings → API</em>, serta <code>RAW_ENC_KEY</code>.
         </li>
         <li>
-          Di Supabase → <em>Authentication → Users → Add user</em>: isi email yang sama dengan <code>OWNER_EMAIL</code>, buat PIN
-          (minimal 6 karakter), centang <em>Auto confirm user</em>.
+          Aktifkan login: di Supabase → <em>Authentication → Providers → Google</em> (isi Client ID dan Secret dari Google Cloud), lalu set{" "}
+          <code>NEXT_PUBLIC_GOOGLE_LOGIN=true</code>. Opsional: <em>Authentication → Users → Add user</em> untuk login email + PIN.
         </li>
-        <li>Mulai ulang server (<code>npm run dev</code>) dan masuk dengan email + PIN tadi.</li>
+        <li>Mulai ulang server (<code>npm run dev</code>) dan masuk.</li>
       </ol>
     </main>
   );

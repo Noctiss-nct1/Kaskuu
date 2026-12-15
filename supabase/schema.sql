@@ -138,17 +138,25 @@ begin
   end loop;
 end $$;
 
--- ───────────────────────── Satu pengguna saja ─────────────────────────
--- Saat akun pemilik dibuat: buat profil + kategori bawaan. Akun kedua ditolak (tanpa halaman daftar).
+-- ───────────────────────── Pengguna baru ─────────────────────────
+-- Saat sebuah akun terverifikasi (Google, atau email yang sudah dikonfirmasi): buat profil + kategori bawaan.
+-- Akun email yang belum dikonfirmasi diabaikan, jadi pendaftaran sembarangan tidak meninggalkan data sampah.
+-- Aman dijalankan ulang; akun lama tidak berubah.
 
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if exists (select 1 from public.profiles) then
-    raise exception 'Kaskuu adalah aplikasi satu pengguna: pendaftaran ditutup.';
+  if new.email_confirmed_at is null then
+    return new;
   end if;
 
-  insert into public.profiles (id, email) values (new.id, coalesce(new.email, ''));
+  insert into public.profiles (id, email) values (new.id, coalesce(new.email, ''))
+  on conflict (id) do nothing;
+
+  -- found = false bila profil sudah ada → jangan menggandakan kategori
+  if not found then
+    return new;
+  end if;
 
   insert into public.categories (user_id, name, icon, type) values
     (new.id, 'Makanan & Minuman', '🍜', 'keluar'),
@@ -163,11 +171,12 @@ begin
     (new.id, 'Gaji',              '💼', 'masuk'),
     (new.id, 'Bonus',             '🎁', 'masuk'),
     (new.id, 'Transfer Masuk',    '📥', 'masuk'),
-    (new.id, 'Lainnya',           '📦', 'masuk');
+    (new.id, 'Lainnya',           '📦', 'masuk')
+  on conflict do nothing;
 
   return new;
 end $$;
 
 drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users
+create trigger on_auth_user_created after insert or update of email_confirmed_at on auth.users
   for each row execute function public.handle_new_user();

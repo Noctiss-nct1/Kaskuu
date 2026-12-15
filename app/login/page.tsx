@@ -5,7 +5,6 @@ import { safeNext } from "@/lib/safe-next";
 export const metadata = { title: "Masuk" };
 
 const ERRORS: Record<string, string> = {
-  "bukan-pemilik": "Akun itu bukan pemilik Kaskuu. Masuk dengan akun yang benar.",
   gagal: "Masuk gagal. Coba lagi.",
 };
 
@@ -26,9 +25,13 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
               {ERRORS[err] ?? ERRORS.gagal}
             </p>
           )}
-          <LoginForm next={safeNext(one(sp.next))} googleEnabled={process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true"} />
+          <LoginForm
+            next={safeNext(one(sp.next))}
+            googleEnabled={process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true"}
+            turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? ""}
+          />
         </div>
-        <p className="mt-4 text-center text-xs text-slate-600">Aplikasi pribadi satu pengguna. Tidak ada pendaftaran.</p>
+        <p className="mt-4 text-center text-xs text-slate-600">Data setiap akun terpisah dan hanya bisa dilihat pemiliknya. Dilindungi Cloudflare Turnstile.</p>
       </div>
     </main>
   );
