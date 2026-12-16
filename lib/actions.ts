@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseAccountNumber } from "./account-number";
+import { parseAccountNumber, parsePhoneNumber } from "./account-number";
 import { encryptText } from "./crypto";
 import { getSession } from "./data";
 import { fromWibInput } from "./format";
@@ -159,13 +159,16 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
   const kind = str(fd, "kind");
   const bank = str(fd, "bank_key");
   const number = str(fd, "account_number");
+  const wallet = str(fd, "wallet_key");
+  const wasWallet = str(fd, "was_wallet") === "1";
   const opening = str(fd, "opening_balance").replace(/[.\s]/g, "");
 
   if (!name) return fail("Nama akun wajib diisi.");
   if (!["bank", "ewallet", "tunai"].includes(kind)) return fail("Jenis akun tidak valid.");
-  const parsed = kind === "bank" && number ? parseAccountNumber(number) : null;
+  const parsed = number && kind === "bank" ? parseAccountNumber(number) : number && kind === "ewallet" ? parsePhoneNumber(number) : null;
   if (parsed && !parsed.ok) return fail(parsed.error);
   if (bank && !["bca", "mandiri"].includes(bank)) return fail("Bank tidak valid.");
+  if (wallet && !["ovo", "gopay", "shopeepay", "dana"].includes(wallet)) return fail("E-wallet tidak valid.");
   if (opening && !/^-?\d{1,13}$/.test(opening)) return fail("Saldo awal harus berupa angka.");
 
   const row: Record<string, unknown> = {
@@ -173,15 +176,23 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
     bank_key: kind === "bank" ? bank || null : null,
     opening_balance: opening ? Number(opening) : 0,
   };
-  if (kind !== "bank") {
+  // wallet_key hanya ditulis bila perlu, supaya akun bank tetap bisa disimpan walau kolomnya belum ada di database.
+  if (kind === "ewallet") row.wallet_key = wallet || null;
+  else if (id && wasWallet) row.wallet_key = null;
+
+  if (kind === "tunai") {
     row.last4 = null;
     if (id) row.number_enc = null;
   } else if (parsed?.ok) {
-    // Nomor lengkap hanya disimpan terenkripsi; yang tampil dan dipakai pencocokan hanya 4 digit akhir.
+    // Nomor lengkap hanya disimpan terenkripsi; yang tampil hanya 4 digit akhir.
     row.last4 = parsed.last4;
     row.number_enc = encryptText(parsed.digits);
   } else if (!id) {
     row.last4 = null;
+  } else if (wasWallet !== (kind === "ewallet")) {
+    // Jenis berganti antara e-wallet dan bank: nomor lama tidak berlaku lagi.
+    row.last4 = null;
+    row.number_enc = null;
   }
   const { error } = id
     ? await supabase.from("accounts").update(row).eq("id", id)

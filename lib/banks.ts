@@ -9,6 +9,16 @@ export const BANKS: Record<BankKey, { label: string; senders: string[] }> = {
 
 export const BANK_OPTIONS = (Object.keys(BANKS) as BankKey[]).map((k) => ({ key: k, label: BANKS[k].label }));
 
+/** E-wallet yang dikenali untuk logo dan pengisian nama. Belum ada pembacaan notifikasi otomatis untuk e-wallet. */
+export type WalletKey = "ovo" | "gopay" | "shopeepay" | "dana";
+export const WALLETS: Record<WalletKey, { label: string }> = {
+  ovo: { label: "OVO" },
+  gopay: { label: "GoPay" },
+  shopeepay: { label: "ShopeePay" },
+  dana: { label: "DANA" },
+};
+export const WALLET_OPTIONS = (Object.keys(WALLETS) as WalletKey[]).map((k) => ({ key: k, label: WALLETS[k].label }));
+
 export const SENDER_WHITELIST: string[] = Object.values(BANKS).flatMap((b) => b.senders);
 
 /** Email konfirmasi dari Gmail saat mengaktifkan penerusan; disimpan agar kodenya bisa dibaca di tab "Tidak terbaca". */

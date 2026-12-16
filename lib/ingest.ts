@@ -82,7 +82,7 @@ export async function ingestMessage(db: SupabaseClient, userId: string, input: I
 
   // Akun (A5) dan kategori (A4)
   const [{ data: accounts }, { data: categories }, { data: rules }] = await Promise.all([
-    db.from("accounts").select("id,bank_key,last4,archived").eq("user_id", userId),
+    db.from("accounts").select("id,kind,bank_key,last4,archived").eq("user_id", userId),
     db.from("categories").select("id,type").eq("user_id", userId),
     db.from("rules").select("pattern,category_id").eq("user_id", userId),
   ]);

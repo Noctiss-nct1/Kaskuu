@@ -24,7 +24,7 @@ export default function Privasi() {
           <h2 id="p-data" className="mb-2 text-lg font-bold text-slate-900">Data yang kami simpan</h2>
           <ul className="list-disc space-y-1 pl-5">
             <li><strong>Akun:</strong> alamat email Anda. Jika masuk dengan Google, kami hanya menerima alamat email dan identitas akun dari Google. Kami tidak mengakses Gmail, Drive, kontak, atau data Google lainnya.</li>
-            <li><strong>Data keuangan yang Anda buat atau teruskan:</strong> rekening (nama, jenis, bank, nomor rekening bila Anda mengisinya, saldo awal), transaksi, kategori, aturan, dan anggaran.</li>
+            <li><strong>Data keuangan yang Anda buat atau teruskan:</strong> rekening dan dompet (nama, jenis, bank atau e-wallet, nomor rekening atau nomor HP e-wallet bila Anda mengisinya, saldo awal), transaksi, kategori, aturan, dan anggaran.</li>
             <li>
               <strong>Teks email atau notifikasi bank:</strong> hanya dari pengirim bank yang ada di daftar putih. Email dari pengirim lain dibuang tanpa dibaca atau disimpan.
               Sebelum disimpan, OTP dan tautan dihapus, nomor panjang hanya menyisakan 4 digit terakhir, lalu teksnya dienkripsi. Nomor rekening yang Anda ketik sendiri di menu Dompet disimpan dalam bentuk terenkripsi dan tidak pernah ditampilkan kembali; yang terlihat hanya 4 digit terakhirnya.

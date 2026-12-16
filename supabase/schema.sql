@@ -90,6 +90,8 @@ create table if not exists public.budgets (
 
 -- Nomor rekening lengkap (opsional), disimpan terenkripsi oleh aplikasi (AES-256-GCM). Tidak pernah dibaca kembali untuk ditampilkan.
 alter table public.accounts add column if not exists number_enc text;
+-- Jenis e-wallet (hanya untuk akun berjenis ewallet; null = e-wallet lain).
+alter table public.accounts add column if not exists wallet_key text check (wallet_key in ('ovo', 'gopay', 'shopeepay', 'dana'));
 
 -- ───────────────────────── View ─────────────────────────
 

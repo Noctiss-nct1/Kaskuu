@@ -8,6 +8,8 @@ export interface Account {
   name: string;
   kind: AccountKind;
   bank_key: "bca" | "mandiri" | null;
+  /** Hanya untuk e-wallet. Null bila e-wallet lain atau kolom belum ada di database. */
+  wallet_key?: "ovo" | "gopay" | "shopeepay" | "dana" | null;
   last4: string | null;
   opening_balance: number;
   archived: boolean;

@@ -11,11 +11,12 @@ export const DEDUP_WINDOW_MS = 5 * 60 * 1000;
  * null bila tidak ada atau ambigu → pengguna memilih sekali saat meninjau.
  */
 export function resolveAccount(
-  accounts: Pick<Account, "id" | "bank_key" | "last4" | "archived">[],
+  accounts: (Pick<Account, "id" | "bank_key" | "last4" | "archived"> & { kind?: Account["kind"] })[],
   bank: BankKey | null,
   last4: string | null,
 ): string | null {
-  const live = accounts.filter((a) => !a.archived);
+  // E-wallet punya 4 digit akhir nomor HP; itu bukan nomor rekening, jadi jangan ikut dicocokkan.
+  const live = accounts.filter((a) => !a.archived && (!a.kind || a.kind === "bank"));
   if (last4) {
     const m = live.filter((a) => a.last4 === last4 && (!bank || !a.bank_key || a.bank_key === bank));
     return m.length === 1 ? m[0].id : null;

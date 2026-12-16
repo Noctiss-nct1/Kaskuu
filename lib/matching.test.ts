@@ -9,6 +9,11 @@ describe("resolveAccount (A5)", () => {
   it("cocok lewat 4 digit akhir", () => expect(resolveAccount(list, "bca", "4821")).toBe("a1"));
   it("4 digit tak dikenal → null (ditanyakan sekali)", () => expect(resolveAccount(list, "bca", "0000")).toBeNull());
   it("tanpa 4 digit: satu-satunya akun bank itu", () => expect(resolveAccount(list, "mandiri", null)).toBe("a3"));
+  it("e-wallet dengan 4 digit sama tidak ikut dicocokkan", () => {
+    const withWallet = [{ ...acc("w1", null, "4821"), kind: "ewallet" as const }, { ...acc("b1", "bca", "4821"), kind: "bank" as const }];
+    expect(resolveAccount(withWallet, "bca", "4821")).toBe("b1");
+    expect(resolveAccount([withWallet[0]], "bca", "4821")).toBeNull();
+  });
   it("tanpa 4 digit tapi ada dua akun BCA → ambigu", () => expect(resolveAccount(list, "bca", null)).toBeNull());
   it("akun diarsipkan diabaikan", () => {
     expect(resolveAccount([acc("x", "mandiri", null, true)], "mandiri", null)).toBeNull();

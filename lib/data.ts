@@ -18,10 +18,14 @@ export const getSession = cache(async () => {
 
 export const getAccounts = cache(async (): Promise<AccountWithBalance[]> => {
   const { supabase } = await getSession();
-  const [{ data: accounts }, { data: balances }] = await Promise.all([
-    supabase.from("accounts").select("id,name,kind,bank_key,last4,opening_balance,archived").order("created_at"),
+  const [withWallet, { data: balances }] = await Promise.all([
+    supabase.from("accounts").select("id,name,kind,bank_key,wallet_key,last4,opening_balance,archived").order("created_at"),
     supabase.from("account_balances").select("account_id,balance"),
   ]);
+  // Bila kolom wallet_key belum dibuat di database (SQL belum dijalankan), tetap tampilkan akun tanpa itu.
+  const accounts = withWallet.error
+    ? (await supabase.from("accounts").select("id,name,kind,bank_key,last4,opening_balance,archived").order("created_at")).data
+    : withWallet.data;
   const bal = new Map<string, number>((balances ?? []).map((b) => [b.account_id, Number(b.balance)]));
   return (accounts ?? []).map((a) => ({
     ...a,

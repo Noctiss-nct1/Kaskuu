@@ -1,6 +1,6 @@
 import { AccountFields } from "@/components/account-fields";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { BankLogo } from "@/components/bank-logo";
+import { ProviderLogo } from "@/components/provider-logo";
 import { Icon } from "@/components/icons";
 import { deleteAccount, saveAccount, setAccountArchived } from "@/lib/actions";
 import { getAccounts } from "@/lib/data";
@@ -47,8 +47,8 @@ export default async function Dompet() {
                 <details>
                   <summary className="flex min-h-14 cursor-pointer select-none items-center justify-between gap-3 px-4 py-2">
                     <span className="flex min-w-0 items-center gap-3">
-                      {a.bank_key ? (
-                        <span className="grid h-10 w-14 shrink-0 place-items-center"><BankLogo bank={a.bank_key} className="h-7 w-auto" /></span>
+                      {a.wallet_key || a.bank_key ? (
+                        <span className="grid h-10 w-16 shrink-0 place-items-center"><ProviderLogo provider={(a.wallet_key ?? a.bank_key)!} className="h-7 max-w-full w-auto" /></span>
                       ) : (
                         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600">
                           <Icon name="wallet" />
@@ -57,7 +57,7 @@ export default async function Dompet() {
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{a.name}{a.archived && " (diarsipkan)"}</span>
                         <span className="block text-xs text-slate-600">
-                          {KIND_LABEL[a.kind]}{a.bank_key ? ` · ${a.bank_key.toUpperCase()}` : ""}{a.last4 ? ` · •••• ${a.last4}` : ""}
+                          {KIND_LABEL[a.kind]}{a.last4 ? ` · •••• ${a.last4}` : ""}
                         </span>
                       </span>
                     </span>
