@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AppShell initialCollapsed={collapsed} pending={pending}>
       <main className="mx-auto w-full max-w-3xl px-4 pb-40 pt-5 md:mx-0 md:max-w-[90rem] md:px-8 md:pb-24 md:pt-8">{children}</main>
-      <AddFab accounts={accounts} categories={categories} />
+      <AddFab accounts={accounts} categories={categories} scanEnabled={Boolean(process.env.ANTHROPIC_API_KEY?.trim())} />
     </AppShell>
   );
 }

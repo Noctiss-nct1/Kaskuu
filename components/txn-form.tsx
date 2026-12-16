@@ -31,11 +31,13 @@ export function TxnForm({
   accounts,
   categories,
   initial,
+  scanEnabled = false,
   onDone,
 }: {
   accounts: Pick<Account, "id" | "name" | "archived">[];
   categories: Pick<Category, "id" | "name" | "icon" | "type">[];
   initial?: TxnFormInitial;
+  scanEnabled?: boolean;
   onDone?: () => void;
 }) {
   const live = accounts.filter((a) => !a.archived || a.id === initial?.account_id);
@@ -111,7 +113,7 @@ export function TxnForm({
       <input type="hidden" name="account_id" value={accountId} />
       <input type="hidden" name="category_id" value={categoryId} />
 
-      {!initial?.id && (
+      {!initial?.id && scanEnabled && (
         <>
           <ReceiptScan categories={categories.map((c) => ({ name: c.name, type: c.type }))} onResult={applyReceipt} />
           {scanned && (

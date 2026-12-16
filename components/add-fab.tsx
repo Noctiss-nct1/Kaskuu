@@ -11,9 +11,12 @@ const CLOSE_MS = 200;
 export function AddFab({
   accounts,
   categories,
+  scanEnabled = false,
 }: {
   accounts: Pick<Account, "id" | "name" | "archived">[];
   categories: Pick<Category, "id" | "name" | "icon" | "type">[];
+  /** Tombol Pindai struk hanya muncul bila kunci API pembaca struk sudah dipasang di server. */
+  scanEnabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -72,7 +75,7 @@ export function AddFab({
                 <Icon name="x" />
               </button>
             </div>
-            <TxnForm accounts={accounts} categories={categories} onDone={close} />
+            <TxnForm accounts={accounts} categories={categories} scanEnabled={scanEnabled} onDone={close} />
           </div>
         </div>
       )}
