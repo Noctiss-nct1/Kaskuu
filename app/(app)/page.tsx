@@ -74,7 +74,7 @@ export default async function Dashboard() {
         <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
       </header>
 
-      <div className="stagger grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className={`stagger grid items-start gap-4 ${live.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_24rem]" : ""}`}>
         <div className="space-y-4">
           {live.length === 0 ? (
             <section className="card border-blue-200 bg-blue-50">
