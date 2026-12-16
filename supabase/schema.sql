@@ -88,6 +88,9 @@ create table if not exists public.budgets (
   unique (user_id, category_id)
 );
 
+-- Nomor rekening lengkap (opsional), disimpan terenkripsi oleh aplikasi (AES-256-GCM). Tidak pernah dibaca kembali untuk ditampilkan.
+alter table public.accounts add column if not exists number_enc text;
+
 -- ───────────────────────── View ─────────────────────────
 
 -- Saldo berjalan per akun = saldo awal + masuk − keluar (hanya transaksi berstatus tercatat)

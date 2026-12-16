@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseAccountNumber } from "./account-number";
+import { encryptText } from "./crypto";
 import { getSession } from "./data";
 import { fromWibInput } from "./format";
 import { ingestMessage } from "./ingest";
@@ -156,21 +158,31 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
   const name = str(fd, "name").slice(0, 60);
   const kind = str(fd, "kind");
   const bank = str(fd, "bank_key");
-  const last4 = str(fd, "last4");
+  const number = str(fd, "account_number");
   const opening = str(fd, "opening_balance").replace(/[.\s]/g, "");
 
   if (!name) return fail("Nama akun wajib diisi.");
   if (!["bank", "ewallet", "tunai"].includes(kind)) return fail("Jenis akun tidak valid.");
-  if (last4 && !/^\d{4}$/.test(last4)) return fail("4 digit akhir harus berupa 4 angka.");
+  const parsed = kind === "bank" && number ? parseAccountNumber(number) : null;
+  if (parsed && !parsed.ok) return fail(parsed.error);
   if (bank && !["bca", "mandiri"].includes(bank)) return fail("Bank tidak valid.");
   if (opening && !/^-?\d{1,13}$/.test(opening)) return fail("Saldo awal harus berupa angka.");
 
-  const row = {
+  const row: Record<string, unknown> = {
     name, kind,
     bank_key: kind === "bank" ? bank || null : null,
-    last4: kind === "bank" ? last4 || null : null,
     opening_balance: opening ? Number(opening) : 0,
   };
+  if (kind !== "bank") {
+    row.last4 = null;
+    if (id) row.number_enc = null;
+  } else if (parsed?.ok) {
+    // Nomor lengkap hanya disimpan terenkripsi; yang tampil dan dipakai pencocokan hanya 4 digit akhir.
+    row.last4 = parsed.last4;
+    row.number_enc = encryptText(parsed.digits);
+  } else if (!id) {
+    row.last4 = null;
+  }
   const { error } = id
     ? await supabase.from("accounts").update(row).eq("id", id)
     : await supabase.from("accounts").insert({ ...row, user_id: user.id });

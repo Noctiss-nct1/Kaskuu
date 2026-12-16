@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BudgetBar, TrendChart } from "@/components/charts";
+import { BankLogo } from "@/components/bank-logo";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { getAccounts, getPendingCount, getSession, pageAll } from "@/lib/data";
@@ -172,8 +173,8 @@ export default async function Dashboard() {
                 {live.map((a) => (
                   <li key={a.id} className="flex items-center justify-between py-2.5 text-sm">
                     <span className="flex items-center gap-2">
-                      <Icon name="wallet" className="size-4 text-blue-600" /> {a.name}
-                      {a.last4 && <span className="text-xs text-slate-600">••{a.last4}</span>}
+                      {a.bank_key ? <BankLogo bank={a.bank_key} className="h-5 w-auto" /> : <Icon name="wallet" className="size-4 text-blue-600" />} {a.name}
+                      {a.last4 && <span className="text-xs text-slate-600">•••• {a.last4}</span>}
                     </span>
                     <span className="font-semibold tabular-nums">{rupiah(a.balance)}</span>
                   </li>

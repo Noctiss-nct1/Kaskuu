@@ -148,7 +148,7 @@ export default async function Pengaturan() {
         <h2 className="text-sm font-semibold">Privasi &amp; data</h2>
         <p className="text-sm text-slate-700">
           Kaskuu hanya membaca email dari pengirim bank di daftar putih; email lain dibuang tanpa disimpan. Aplikasi tidak pernah meminta PIN, OTP, atau kata sandi m-banking.
-          Teks email asli disimpan terenkripsi, dengan OTP, tautan, dan nomor panjang yang sudah disamarkan (rekening hanya 4 digit terakhir). Tidak ada data yang dikirim ke layanan AI.
+          Teks email asli disimpan terenkripsi, dengan OTP, tautan, dan nomor panjang yang sudah disamarkan (rekening hanya 4 digit terakhir). Nomor rekening yang Anda isi di Dompet disimpan terenkripsi dan tidak pernah ditampilkan lagi. Tidak ada data yang dikirim ke layanan AI.
           Data setiap akun terpisah di database dan hanya bisa dibaca pemiliknya. Anda bisa menghapus seluruh akun dan data kapan saja di bawah ini.
         </p>
         <form action={deleteAllRawTexts}>
