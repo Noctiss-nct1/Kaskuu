@@ -40,6 +40,7 @@ export interface Transaction {
   ref_bank: string | null;
   confidence: number | null;
   raw_message_id: string | null;
+  created_at?: string;
 }
 
 export interface Rule {

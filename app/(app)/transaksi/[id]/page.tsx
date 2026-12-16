@@ -35,13 +35,15 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
     }
   }
 
+  const auto = t.source !== "manual";
+
   return (
-    <div className="max-w-md stagger md:max-w-xl space-y-4">
+    <div className="max-w-md space-y-4 lg:max-w-6xl">
       <header className="flex items-center justify-between">
         <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
           <Icon name="chevron" className="size-4 rotate-180" /> Transaksi
         </Link>
-        <span className="text-xs text-slate-600">
+        <span className="text-xs text-slate-600 lg:hidden">
           Sumber: <strong>{SOURCE_LABEL[t.source]}</strong>
           {t.status === "perlu_ditinjau" && " · menunggu persetujuan"}
         </span>
@@ -49,37 +51,61 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
 
       <h1 className="text-xl font-bold">{t.status === "perlu_ditinjau" ? "Tinjau & setujui" : "Ubah transaksi"}</h1>
 
-      <div className="card">
-        <EditTxn
-          accounts={accounts}
-          categories={categories}
-          initial={{
-            id: t.id, type: t.type, amount: Number(t.amount), account_id: t.account_id, category_id: t.category_id,
-            occurred_at: t.occurred_at, merchant: t.merchant, note: t.note,
-          }}
-        />
+      <div className="stagger grid items-start gap-4 lg:grid-cols-2">
+        <div className="card">
+          <EditTxn
+            accounts={accounts}
+            categories={categories}
+            initial={{
+              id: t.id, type: t.type, amount: Number(t.amount), account_id: t.account_id, category_id: t.category_id,
+              occurred_at: t.occurred_at, merchant: t.merchant, note: t.note,
+            }}
+          />
+        </div>
+
+        <div className="space-y-4">
+          <section className="card hidden lg:block" aria-label="Rincian transaksi">
+            <h2 className="mb-3 text-sm font-semibold">Rincian</h2>
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-600">Sumber</dt>
+                <dd className="font-medium">{SOURCE_LABEL[t.source]}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-600">Status</dt>
+                <dd className={`font-medium ${t.status === "perlu_ditinjau" ? "text-amber-800" : ""}`}>
+                  {t.status === "perlu_ditinjau" ? "Menunggu persetujuan" : t.status === "diabaikan" ? "Diabaikan" : "Tercatat"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-600">Dibuat</dt>
+                <dd className="font-medium">{t.created_at ? fmtDateTime(t.created_at) : "—"}</dd>
+              </div>
+            </dl>
+          </section>
+
+          {raw && (
+            <details className="card" open={auto}>
+              <summary className="cursor-pointer select-none text-sm font-semibold">Teks asli dari {raw.sender ?? "pesan yang dibagikan"}</summary>
+              <p className="mt-2 text-xs text-slate-600">
+                Diterima {fmtDateTime(raw.received_at)}
+                {raw.subject ? ` · ${raw.subject}` : ""}. OTP, tautan, dan nomor panjang sudah disamarkan.
+              </p>
+              <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-800">
+                {rawText ?? "(Teks asli sudah dihapus atau tidak bisa dibuka.)"}
+              </pre>
+            </details>
+          )}
+
+          <form action={deleteTransaction} className="card">
+            <input type="hidden" name="id" value={t.id} />
+            <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
+              <Icon name="trash" className="size-4" /> Hapus transaksi
+            </SubmitButton>
+            <p className="mt-2 text-center text-xs text-slate-600">Saldo akun dihitung ulang otomatis.</p>
+          </form>
+        </div>
       </div>
-
-      {raw && (
-        <details className="card">
-          <summary className="cursor-pointer select-none text-sm font-semibold">Teks asli dari {raw.sender ?? "pesan yang dibagikan"}</summary>
-          <p className="mt-2 text-xs text-slate-600">
-            Diterima {fmtDateTime(raw.received_at)}
-            {raw.subject ? ` · ${raw.subject}` : ""}. OTP, tautan, dan nomor panjang sudah disamarkan.
-          </p>
-          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-800">
-            {rawText ?? "(Teks asli sudah dihapus atau tidak bisa dibuka.)"}
-          </pre>
-        </details>
-      )}
-
-      <form action={deleteTransaction}>
-        <input type="hidden" name="id" value={t.id} />
-        <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
-          <Icon name="trash" className="size-4" /> Hapus transaksi
-        </SubmitButton>
-        <p className="mt-2 text-center text-xs text-slate-600">Saldo akun dihitung ulang otomatis.</p>
-      </form>
     </div>
   );
 }
