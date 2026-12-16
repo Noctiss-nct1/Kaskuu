@@ -26,7 +26,7 @@ type Variant = "home" | "list" | "report" | "form";
 function variantFor(path: string): Variant {
   if (path === "/") return "home";
   if (path.startsWith("/laporan")) return "report";
-  if (/^\/transaksi\/.+/.test(path) || path.startsWith("/pengaturan") || path.startsWith("/sumber") || path.startsWith("/share")) return "form";
+  if (/^\/transaksi\/.+/.test(path) || path.startsWith("/pengaturan") || path.startsWith("/sumber") || path.startsWith("/dompet") || path.startsWith("/anggaran") || path.startsWith("/lainnya") || path.startsWith("/share")) return "form";
   return "list";
 }
 

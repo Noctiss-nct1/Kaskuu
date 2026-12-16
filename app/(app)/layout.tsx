@@ -1,16 +1,17 @@
+import { cookies } from "next/headers";
 import { AddFab } from "@/components/add-fab";
-import { Nav } from "@/components/nav";
+import { AppShell } from "@/components/app-shell";
 import { getAccounts, getCategories, getPendingCount, getSession } from "@/lib/data";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await getSession();
-  const [accounts, categories, pending] = await Promise.all([getAccounts(), getCategories(), getPendingCount()]);
+  const [accounts, categories, pending, jar] = await Promise.all([getAccounts(), getCategories(), getPendingCount(), cookies()]);
+  const collapsed = jar.get("kaskuu-nav")?.value === "tertutup";
 
   return (
-    <div className="md:pl-56">
-      <Nav pending={pending} />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-40 pt-5 md:pb-24 md:pt-8">{children}</main>
+    <AppShell initialCollapsed={collapsed} pending={pending}>
+      <main className="mx-auto w-full max-w-3xl px-4 pb-40 pt-5 md:mx-0 md:max-w-[90rem] md:px-8 md:pb-24 md:pt-8">{children}</main>
       <AddFab accounts={accounts} categories={categories} />
-    </div>
+    </AppShell>
   );
 }

@@ -36,7 +36,7 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
   }
 
   return (
-    <div className="mx-auto max-w-md stagger space-y-4">
+    <div className="max-w-md stagger md:max-w-xl space-y-4">
       <header className="flex items-center justify-between">
         <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
           <Icon name="chevron" className="size-4 rotate-180" /> Transaksi

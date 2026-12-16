@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { PasteText } from "@/components/paste-text";
 import { CopyField } from "@/components/copy-field";
@@ -54,12 +55,15 @@ export default async function Sumber() {
   ].map((c) => ({ ...c, ...stat(c.id) }));
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header>
+        <Link href="/pengaturan" className="text-sm font-medium text-blue-800">← Pengaturan</Link>
         <h1 className="text-xl font-bold">Sumber otomatis</h1>
         <p className="text-sm text-slate-600">Semua jalur masuk ke parser yang sama. Hanya pesan yang yakin yang langsung tercatat.</p>
       </header>
 
+      <div className="stagger grid items-start gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
       <section className="card space-y-3" aria-label="Status sumber">
         <h2 className="text-sm font-semibold">Status</h2>
         <ul className="divide-y divide-slate-100">
@@ -101,6 +105,8 @@ export default async function Sumber() {
         </form>
       </section>
 
+      </div>
+      <div className="space-y-4">
       <section className="card space-y-3" aria-label="Cara memasang email forward">
         <h2 className="text-sm font-semibold">Pasang email forward (MVP)</h2>
         <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
@@ -136,6 +142,8 @@ export default async function Sumber() {
         </details>
         <p className="text-xs text-slate-600">Teks bebas selalu masuk ke antrean “Perlu ditinjau” dulu, karena formatnya tidak pasti.</p>
       </section>
+      </div>
+      </div>
     </div>
   );
 }

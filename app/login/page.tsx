@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { LoginForm } from "@/components/login-form";
 import { one } from "@/lib/data";
@@ -19,8 +20,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     <main className="grid min-h-dvh place-items-center bg-blue-50 px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-blue-600 text-2xl font-extrabold text-white shadow-lg shadow-blue-600/30">K</div>
-          <h1 className="text-2xl font-extrabold text-blue-800">Kaskuu</h1>
+          <Image src="/icons/icon-192.png" alt="" width={96} height={96} priority className="mx-auto mb-3 size-24 rounded-[1.4rem] shadow-lg shadow-blue-900/15" />
+          <h1 className="sr-only">Kaskuu</h1>
           <p className="mt-1 text-sm text-slate-600">Catatan keuangan yang mengisi dirinya sendiri.</p>
         </div>
         <div className="card">

@@ -1,7 +1,7 @@
 // SEMENTARA: pratinjau tampilan dengan data palsu. Dihapus setelah pemeriksaan visual.
 import { BudgetBar, CATEGORY_COLORS, Donut, MonthlyBars, TrendChart } from "@/components/charts";
 import { Icon } from "@/components/icons";
-import { Nav } from "@/components/nav";
+import { AppShell } from "@/components/app-shell";
 import { AddFab } from "@/components/add-fab";
 import { ReviewCard } from "@/components/review-card";
 import { Amount, TxnRow, type TxnRowData } from "@/components/txn-ui";
@@ -33,9 +33,8 @@ export default function Preview() {
   ];
   const total = slices.reduce((s, x) => s + x.value, 0);
   return (
-    <div className="md:pl-56">
-      <Nav pending={3} />
-      <main className="stagger mx-auto w-full max-w-3xl space-y-4 px-4 pb-40 pt-5 md:pb-24 md:pt-8">
+    <AppShell initialCollapsed={false} pending={3}>
+      <main className="stagger mx-auto w-full max-w-3xl space-y-4 px-4 pb-40 pt-5 md:mx-0 md:max-w-[90rem] md:px-8 md:pb-24 md:pt-8">
         <header>
           <p className="text-xs font-medium text-slate-600">Desember 2026</p>
           <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
@@ -98,6 +97,6 @@ export default function Preview() {
         </div>
       </main>
       <AddFab accounts={accounts} categories={categories} />
-    </div>
+    </AppShell>
   );
 }

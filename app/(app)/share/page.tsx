@@ -9,7 +9,7 @@ export default async function Share({ searchParams }: { searchParams: Promise<Re
   const text = [one(sp.title), one(sp.text), one(sp.url)].filter(Boolean).join("\n").slice(0, 5000);
 
   return (
-    <div className="mx-auto max-w-md stagger space-y-4">
+    <div className="max-w-md stagger md:max-w-xl space-y-4">
       <header>
         <h1 className="text-xl font-bold">Bagikan ke Kaskuu</h1>
         <p className="text-sm text-slate-600">Periksa teksnya, lalu proses. Transaksi akan masuk antrean tinjauan bila belum pasti.</p>

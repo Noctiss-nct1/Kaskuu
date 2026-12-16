@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { ActionForm, SubmitButton } from "@/components/action-form";
-import { BudgetBar, CATEGORY_COLORS, Donut, MonthlyBars, type MonthBar } from "@/components/charts";
+import { CATEGORY_COLORS, Donut, MonthlyBars, type MonthBar } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState } from "@/components/txn-ui";
-import { deleteBudget, saveBudget } from "@/lib/actions";
 import { getCategories, getSession, one, pageAll } from "@/lib/data";
 import { addMonths, isMonthKey, monthKey, monthLabel, rupiah, startOfWibMonth } from "@/lib/format";
 
@@ -21,14 +19,13 @@ export default async function Laporan({ searchParams }: { searchParams: Promise<
   const end = startOfWibMonth(addMonths(ym, 1)).toISOString();
   const first = addMonths(ym, -5);
 
-  const [rows, { data: summary }, { data: budgetRows }] = await Promise.all([
+  const [rows, { data: summary }] = await Promise.all([
     pageAll<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b) =>
       supabase.from("transactions").select("type,amount,category_id")
         .eq("status", "tercatat").gte("occurred_at", start).lt("occurred_at", end)
         .order("occurred_at").order("id").range(a, b),
     ),
     supabase.from("monthly_summary").select("month,type,total").gte("month", first).lte("month", ym),
-    supabase.from("budgets").select("id,category_id,monthly_limit"),
   ]);
 
   const masuk = rows.filter((r) => r.type === "masuk").reduce((s, r) => s + Number(r.amount), 0);
@@ -57,12 +54,6 @@ export default async function Laporan({ searchParams }: { searchParams: Promise<
     const get = (type: string) => (summary ?? []).filter((s) => s.month === m && s.type === type).reduce((a, s) => a + Number(s.total), 0);
     bars.push({ label: monthLabel(m, true), masuk: get("masuk"), keluar: get("keluar") });
   }
-
-  const budgets = ((budgetRows ?? []) as { id: string; category_id: string; monthly_limit: number }[])
-    .map((b) => ({ ...b, used: spent.get(b.category_id) ?? 0, cat: catById.get(b.category_id) }))
-    .sort((a, b) => b.used / b.monthly_limit - a.used / a.monthly_limit);
-  const budgeted = new Set(budgets.map((b) => b.category_id));
-  const expenseCats = categories.filter((c) => c.type === "keluar" && !budgeted.has(c.id));
 
   const prev = addMonths(ym, -1);
   const next = addMonths(ym, 1);
@@ -97,6 +88,7 @@ export default async function Laporan({ searchParams }: { searchParams: Promise<
         </div>
       </div>
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <section className="card" aria-label="Pengeluaran per kategori">
         <h2 className="mb-3 text-sm font-semibold">Pengeluaran per kategori</h2>
         {slices.length === 0 ? (
@@ -122,56 +114,16 @@ export default async function Laporan({ searchParams }: { searchParams: Promise<
         <h2 className="mb-3 text-sm font-semibold">Tren 6 bulan</h2>
         <MonthlyBars data={bars} />
       </section>
+      </div>
 
-      <section className="card" aria-label="Anggaran" id="anggaran">
-        <h2 className="text-sm font-semibold">Anggaran bulan ini</h2>
-        <p className="mb-3 text-xs text-slate-600">Bilah berubah amber di 80% dan merah di 100%.</p>
-
-        {budgets.length === 0 ? (
-          <p className="mb-3 text-sm text-slate-600">Belum ada anggaran. Tetapkan batas per kategori di bawah.</p>
-        ) : (
-          <ul className="mb-4 space-y-4">
-            {budgets.map((b) => {
-              const pct = Math.round((b.used / Number(b.monthly_limit)) * 100);
-              return (
-                <li key={b.id}>
-                  <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-                    <span className="min-w-0 truncate font-medium">{b.cat?.icon} {b.cat?.name ?? "Kategori dihapus"}</span>
-                    <span className={`shrink-0 font-semibold ${pct >= 100 ? "text-red-600" : pct >= 80 ? "text-amber-800" : "text-slate-700"}`}>
-                      {pct}%{pct >= 100 ? " · melebihi" : pct >= 80 ? " · hampir habis" : ""}
-                    </span>
-                  </div>
-                  <BudgetBar used={b.used} limit={Number(b.monthly_limit)} />
-                  <div className="mt-1 flex items-center justify-between text-xs text-slate-600">
-                    <span>{rupiah(b.used)} dari {rupiah(Number(b.monthly_limit))}</span>
-                    <form action={deleteBudget}>
-                      <input type="hidden" name="id" value={b.id} />
-                      <button className="min-h-9 px-2 font-medium text-red-700 underline-offset-2 hover:underline">Hapus</button>
-                    </form>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {expenseCats.length > 0 && (
-          <ActionForm action={saveBudget} className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <div>
-              <label htmlFor="b-cat" className="label">Kategori</label>
-              <select id="b-cat" name="category_id" required className="input" defaultValue="">
-                <option value="" disabled>Pilih kategori…</option>
-                {expenseCats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="b-lim" className="label">Batas per bulan (Rp)</label>
-              <input id="b-lim" name="monthly_limit" inputMode="numeric" required placeholder="1500000" className="input" />
-            </div>
-            <SubmitButton className="btn-primary">Tambah</SubmitButton>
-          </ActionForm>
-        )}
-      </section>
+      <Link href="/anggaran" prefetch className="card flex min-h-14 items-center gap-3 hover:bg-blue-50/50">
+        <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-600"><Icon name="target" /></span>
+        <span className="flex-1">
+          <span className="block text-sm font-semibold">Anggaran</span>
+          <span className="block text-xs text-slate-600">Atur batas pengeluaran per kategori</span>
+        </span>
+        <Icon name="chevron" className="size-4 text-slate-400" />
+      </Link>
     </div>
   );
 }

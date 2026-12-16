@@ -1,0 +1,96 @@
+import { AccountFields } from "@/components/account-fields";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Icon } from "@/components/icons";
+import { deleteAccount, saveAccount, setAccountArchived } from "@/lib/actions";
+import { getAccounts } from "@/lib/data";
+import { rupiah } from "@/lib/format";
+import { KIND_LABEL } from "@/lib/types";
+
+export const metadata = { title: "Dompet" };
+
+export default async function Dompet() {
+  const accounts = await getAccounts();
+  const live = accounts.filter((a) => !a.archived);
+  const total = live.reduce((s, a) => s + a.balance, 0);
+
+  return (
+    <div className="space-y-4">
+      <header>
+        <h1 className="text-xl font-bold">Dompet</h1>
+        <p className="text-sm text-slate-600">
+          Tempat uangmu berada: rekening bank, e-wallet, dan tunai. Saldo berjalan = saldo awal + masuk − keluar.
+        </p>
+      </header>
+
+      <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <section className="space-y-3" aria-label="Daftar dompet">
+          {live.length > 0 && (
+            <div className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-sm">
+              <p className="text-sm font-medium text-blue-100">Total semua dompet</p>
+              <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
+            </div>
+          )}
+
+          {accounts.length === 0 && (
+            <div className="card border-blue-200 bg-blue-50">
+              <h2 className="font-semibold text-blue-800">Tambahkan dompet pertamamu</h2>
+              <p className="mt-1 text-sm text-slate-700">
+                Isi nama dan saldo awalnya supaya saldo di Kaskuu cocok dengan saldo di bank atau e-wallet. Formulirnya ada di sebelah kanan (atau di bawah di ponsel).
+              </p>
+            </div>
+          )}
+
+          <ul className="space-y-2">
+            {accounts.map((a) => (
+              <li key={a.id} className={`card !p-0 ${a.archived ? "bg-slate-50" : ""}`}>
+                <details>
+                  <summary className="flex min-h-14 cursor-pointer select-none items-center justify-between gap-3 px-4 py-2">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600">
+                        <Icon name="wallet" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{a.name}{a.archived && " (diarsipkan)"}</span>
+                        <span className="block text-xs text-slate-600">
+                          {KIND_LABEL[a.kind]}{a.bank_key ? ` · ${a.bank_key.toUpperCase()}` : ""}{a.last4 ? ` ••${a.last4}` : ""}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">{rupiah(a.balance)}</span>
+                  </summary>
+                  <div className="space-y-3 border-t border-slate-100 p-4">
+                    <ActionForm action={saveAccount} className="space-y-3">
+                      <AccountFields a={a} />
+                      <SubmitButton className="btn-primary btn-sm">Simpan perubahan</SubmitButton>
+                    </ActionForm>
+                    <div className="flex flex-wrap gap-2">
+                      <form action={setAccountArchived}>
+                        <input type="hidden" name="id" value={a.id} />
+                        <input type="hidden" name="archived" value={a.archived ? "0" : "1"} />
+                        <button className="btn-ghost btn-sm">{a.archived ? "Aktifkan kembali" : "Arsipkan"}</button>
+                      </form>
+                      <ActionForm action={deleteAccount}>
+                        <input type="hidden" name="id" value={a.id} />
+                        <SubmitButton className="btn-danger btn-sm" pendingText="…">Hapus</SubmitButton>
+                      </ActionForm>
+                    </div>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="tambah" className="card scroll-mt-4 lg:sticky lg:top-6" aria-label="Tambah dompet">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <Icon name="plus" className="size-4" /> Tambah dompet atau rekening
+          </h2>
+          <ActionForm action={saveAccount} className="space-y-3">
+            <AccountFields />
+            <SubmitButton className="btn-primary btn-sm">Simpan dompet</SubmitButton>
+          </ActionForm>
+        </section>
+      </div>
+    </div>
+  );
+}

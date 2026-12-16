@@ -1,54 +1,15 @@
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
-import {
-  deleteAccount, deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveAccount, saveCategory, saveRule,
-  setAccountArchived, signOut,
-} from "@/lib/actions";
-import { BANK_OPTIONS } from "@/lib/banks";
-import { getAccounts, getCategories, getSession } from "@/lib/data";
-import { dayKey, monthKey, rupiah, startOfWibMonth } from "@/lib/format";
-import { KIND_LABEL, type AccountWithBalance } from "@/lib/types";
+import { deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveRule, signOut } from "@/lib/actions";
+import { getCategories, getSession } from "@/lib/data";
+import { dayKey, monthKey, startOfWibMonth } from "@/lib/format";
 
 export const metadata = { title: "Pengaturan" };
 
-function AccountFields({ a }: { a?: AccountWithBalance }) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {a && <input type="hidden" name="id" value={a.id} />}
-      <div className="sm:col-span-2">
-        <label className="label" htmlFor={`an-${a?.id ?? "new"}`}>Nama akun</label>
-        <input id={`an-${a?.id ?? "new"}`} name="name" required maxLength={60} defaultValue={a?.name} placeholder="mis. BCA Tabungan" className="input" />
-      </div>
-      <div>
-        <label className="label" htmlFor={`ak-${a?.id ?? "new"}`}>Jenis</label>
-        <select id={`ak-${a?.id ?? "new"}`} name="kind" defaultValue={a?.kind ?? "bank"} className="input">
-          {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="label" htmlFor={`ao-${a?.id ?? "new"}`}>Saldo awal (Rp)</label>
-        <input id={`ao-${a?.id ?? "new"}`} name="opening_balance" inputMode="numeric" defaultValue={a?.opening_balance ?? 0} className="input" />
-      </div>
-      <div>
-        <label className="label" htmlFor={`ab-${a?.id ?? "new"}`}>Bank (untuk pencocokan otomatis)</label>
-        <select id={`ab-${a?.id ?? "new"}`} name="bank_key" defaultValue={a?.bank_key ?? ""} className="input">
-          <option value="">— bukan BCA/Mandiri —</option>
-          {BANK_OPTIONS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="label" htmlFor={`al-${a?.id ?? "new"}`}>4 digit akhir rekening</label>
-        <input id={`al-${a?.id ?? "new"}`} name="last4" inputMode="numeric" maxLength={4} pattern="\d{4}" defaultValue={a?.last4 ?? ""} placeholder="1234" className="input" />
-      </div>
-    </div>
-  );
-}
-
 export default async function Pengaturan() {
   const { supabase, user } = await getSession();
-  const [accounts, categories, rulesRes] = await Promise.all([
-    getAccounts(),
+  const [categories, rulesRes] = await Promise.all([
     getCategories(),
     supabase.from("rules").select("id,pattern,category_id").order("pattern"),
   ]);
@@ -57,70 +18,14 @@ export default async function Pengaturan() {
   const monthStart = dayKey(startOfWibMonth(monthKey(new Date())));
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header>
         <h1 className="text-xl font-bold">Pengaturan</h1>
         <p className="text-sm text-slate-600">Masuk sebagai {user.email}</p>
       </header>
 
-      <Link href="/sumber" className="card flex min-h-14 items-center gap-3 hover:bg-blue-50/50">
-        <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-600"><Icon name="link" /></span>
-        <span className="flex-1">
-          <span className="block text-sm font-semibold">Sumber otomatis</span>
-          <span className="block text-xs text-slate-600">Email forward, tempel teks, webhook ponsel</span>
-        </span>
-        <Icon name="chevron" className="size-4 text-slate-400" />
-      </Link>
-
-      {/* ── Akun ── */}
-      <section id="akun" className="card scroll-mt-4" aria-label="Akun">
-        <h2 className="mb-1 text-sm font-semibold">Akun</h2>
-        <p className="mb-3 text-xs text-slate-600">Rekening bank, e-wallet, dan tunai. Saldo berjalan = saldo awal + masuk − keluar.</p>
-        <ul className="space-y-2">
-          {accounts.map((a) => (
-            <li key={a.id} className={`rounded-xl border border-slate-200 ${a.archived ? "bg-slate-50" : ""}`}>
-              <details>
-                <summary className="flex min-h-12 cursor-pointer select-none items-center justify-between gap-3 px-3 py-2">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{a.name}{a.archived && " (diarsipkan)"}</span>
-                    <span className="block text-xs text-slate-600">
-                      {KIND_LABEL[a.kind]}{a.bank_key ? ` · ${a.bank_key.toUpperCase()}` : ""}{a.last4 ? ` ••${a.last4}` : ""}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">{rupiah(a.balance)}</span>
-                </summary>
-                <div className="space-y-3 border-t border-slate-100 p-3">
-                  <ActionForm action={saveAccount} className="space-y-3">
-                    <AccountFields a={a} />
-                    <SubmitButton className="btn-primary btn-sm">Simpan akun</SubmitButton>
-                  </ActionForm>
-                  <div className="flex flex-wrap gap-2">
-                    <form action={setAccountArchived}>
-                      <input type="hidden" name="id" value={a.id} />
-                      <input type="hidden" name="archived" value={a.archived ? "0" : "1"} />
-                      <button className="btn-ghost btn-sm">{a.archived ? "Aktifkan kembali" : "Arsipkan"}</button>
-                    </form>
-                    <ActionForm action={deleteAccount}>
-                      <input type="hidden" name="id" value={a.id} />
-                      <SubmitButton className="btn-danger btn-sm" pendingText="…">Hapus</SubmitButton>
-                    </ActionForm>
-                  </div>
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
-        <details className="mt-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/40" open={accounts.length === 0}>
-          <summary className="flex min-h-12 cursor-pointer select-none items-center gap-2 px-3 text-sm font-semibold text-blue-800">
-            <Icon name="plus" className="size-4" /> Tambah akun
-          </summary>
-          <ActionForm action={saveAccount} className="space-y-3 p-3">
-            <AccountFields />
-            <SubmitButton className="btn-primary btn-sm">Buat akun</SubmitButton>
-          </ActionForm>
-        </details>
-      </section>
-
+      <div className="stagger grid items-start gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
       {/* ── Kategori ── */}
       <section className="card" aria-label="Kategori">
         <h2 className="mb-3 text-sm font-semibold">Kategori</h2>
@@ -208,6 +113,20 @@ export default async function Pengaturan() {
         </ActionForm>
       </section>
 
+      </div>
+      <div className="space-y-4">
+      {/* ── Otomatisasi ── */}
+      <section aria-label="Otomatisasi">
+        <Link href="/sumber" prefetch className="card flex min-h-16 items-center gap-3 hover:bg-blue-50/50">
+          <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-600"><Icon name="link" /></span>
+          <span className="flex-1">
+            <span className="block text-sm font-semibold">Otomatisasi: sumber transaksi</span>
+            <span className="block text-xs text-slate-600">Email forward, tempel teks notifikasi, webhook ponsel</span>
+          </span>
+          <Icon name="chevron" className="size-4 text-slate-400" />
+        </Link>
+      </section>
+
       {/* ── Ekspor ── */}
       <section className="card" aria-label="Ekspor">
         <h2 className="mb-2 text-sm font-semibold">Ekspor CSV</h2>
@@ -250,6 +169,8 @@ export default async function Pengaturan() {
       <form action={signOut}>
         <SubmitButton className="btn-ghost w-full" pendingText="Keluar…">Keluar</SubmitButton>
       </form>
+      </div>
+      </div>
     </div>
   );
 }

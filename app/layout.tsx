@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Pencatat keuangan pribadi yang mengisi transaksinya sendiri dari email dan notifikasi bank.",
   applicationName: "Kaskuu",
   appleWebApp: { capable: true, title: "Kaskuu", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

@@ -68,109 +68,121 @@ export default async function Dashboard() {
   const recent = (recentRes.data ?? []) as TxnRowData[];
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header>
         <p className="text-xs font-medium text-slate-600">{monthLabel(ym)}</p>
         <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
       </header>
 
-      {live.length === 0 ? (
-        <section className="card border-blue-200 bg-blue-50">
-          <h2 className="font-semibold text-blue-800">Mulai dengan membuat akun</h2>
-          <p className="mt-1 text-sm text-slate-700">
-            Akun adalah tempat uangmu berada: rekening bank, e-wallet, atau tunai. Isi saldo awalnya supaya saldo di sini cocok dengan saldo bank.
-          </p>
-          <Link href="/pengaturan#akun" className="btn-primary mt-3">Buat akun pertama</Link>
-        </section>
-      ) : (
-        <section className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-sm" aria-label="Total saldo">
-          <p className="text-sm font-medium text-blue-100">Total saldo</p>
-          <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
-          <p className="mt-2 text-sm text-blue-100">
-            Bulan ini bersih{" "}
-            <span className="font-semibold text-white">
-              {masuk - keluar >= 0 ? "+" : "−"}
-              {rupiah(Math.abs(masuk - keluar))}
-            </span>
-          </p>
-        </section>
-      )}
-
-      {pending > 0 && (
-        <Link
-          href="/tinjau"
-          className="flex min-h-12 items-center gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900"
-        >
-          <Icon name="inbox" />
-          <span className="flex-1">{pending} transaksi otomatis perlu ditinjau</span>
-          <Icon name="chevron" className="size-4" />
-        </Link>
-      )}
-
-      <div className="grid grid-cols-2 gap-3">
-        <section className="card" aria-label="Pemasukan bulan ini">
-          <p className="text-xs font-medium text-slate-600">Pemasukan bulan ini</p>
-          <p className="mt-1"><Amount type="masuk" value={masuk} className="text-base" /></p>
-        </section>
-        <section className="card" aria-label="Pengeluaran bulan ini">
-          <p className="text-xs font-medium text-slate-600">Pengeluaran bulan ini</p>
-          <p className="mt-1"><Amount type="keluar" value={keluar} className="text-base" /></p>
-        </section>
-      </div>
-
-      {alerts.length > 0 && (
-        <section className="card space-y-3" aria-label="Anggaran hampir habis">
-          <h2 className="text-sm font-semibold">Anggaran perlu perhatian</h2>
-          {alerts.map((b) => (
-            <div key={b.id}>
-              <div className="mb-1 flex justify-between text-sm">
-                <span>{b.categories?.icon} {b.categories?.name}</span>
-                <span className={`font-semibold ${b.used >= b.monthly_limit ? "text-red-600" : "text-amber-800"}`}>
-                  {Math.round((b.used / b.monthly_limit) * 100)}%{b.used >= b.monthly_limit ? " · melebihi batas" : ""}
+      <div className="stagger grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="space-y-4">
+          {live.length === 0 ? (
+            <section className="card border-blue-200 bg-blue-50">
+              <h2 className="font-semibold text-blue-800">Mulai dengan menambah dompet</h2>
+              <p className="mt-1 text-sm text-slate-700">
+                Dompet adalah tempat uangmu berada: rekening bank, e-wallet, atau tunai. Isi saldo awalnya supaya saldo di sini cocok dengan saldo bank.
+              </p>
+              <Link href="/dompet#tambah" className="btn-primary mt-3">Tambah dompet pertama</Link>
+            </section>
+          ) : (
+            <section className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-sm" aria-label="Total saldo">
+              <p className="text-sm font-medium text-blue-100">Total saldo</p>
+              <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
+              <p className="mt-2 text-sm text-blue-100">
+                Bulan ini bersih{" "}
+                <span className="font-semibold text-white">
+                  {masuk - keluar >= 0 ? "+" : "−"}
+                  {rupiah(Math.abs(masuk - keluar))}
                 </span>
+              </p>
+            </section>
+          )}
+
+          {pending > 0 && (
+            <Link
+              href="/tinjau"
+              className="flex min-h-12 items-center gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900"
+            >
+              <Icon name="inbox" />
+              <span className="flex-1">{pending} transaksi otomatis perlu ditinjau</span>
+              <Icon name="chevron" className="size-4" />
+            </Link>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <section className="card" aria-label="Pemasukan bulan ini">
+              <p className="text-xs font-medium text-slate-600">Pemasukan bulan ini</p>
+              <p className="mt-1"><Amount type="masuk" value={masuk} className="text-base" /></p>
+            </section>
+            <section className="card" aria-label="Pengeluaran bulan ini">
+              <p className="text-xs font-medium text-slate-600">Pengeluaran bulan ini</p>
+              <p className="mt-1"><Amount type="keluar" value={keluar} className="text-base" /></p>
+            </section>
+          </div>
+
+          {alerts.length > 0 && (
+            <section className="card space-y-3" aria-label="Anggaran hampir habis">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Anggaran perlu perhatian</h2>
+                <Link href="/anggaran" className="text-sm font-medium text-blue-600">Kelola</Link>
               </div>
-              <BudgetBar used={b.used} limit={Number(b.monthly_limit)} />
-              <p className="mt-1 text-xs text-slate-600">{rupiah(b.used)} dari {rupiah(Number(b.monthly_limit))}</p>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {live.length > 0 && (
-        <>
-          <section className="card" aria-label="Tren saldo 30 hari">
-            <h2 className="mb-2 text-sm font-semibold">Tren saldo 30 hari</h2>
-            <TrendChart values={series} labels={[fmtDate(days[0]), fmtDate(todayKey)]} />
-          </section>
-
-          <section className="card" aria-label="Saldo per akun">
-            <h2 className="mb-1 text-sm font-semibold">Akun</h2>
-            <ul className="divide-y divide-slate-100">
-              {live.map((a) => (
-                <li key={a.id} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="flex items-center gap-2">
-                    <Icon name="wallet" className="size-4 text-blue-600" /> {a.name}
-                    {a.last4 && <span className="text-xs text-slate-600">••{a.last4}</span>}
-                  </span>
-                  <span className="font-semibold tabular-nums">{rupiah(a.balance)}</span>
-                </li>
+              {alerts.map((b) => (
+                <div key={b.id}>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span>{b.categories?.icon} {b.categories?.name}</span>
+                    <span className={`font-semibold ${b.used >= b.monthly_limit ? "text-red-600" : "text-amber-800"}`}>
+                      {Math.round((b.used / b.monthly_limit) * 100)}%{b.used >= b.monthly_limit ? " · melebihi batas" : ""}
+                    </span>
+                  </div>
+                  <BudgetBar used={b.used} limit={Number(b.monthly_limit)} />
+                  <p className="mt-1 text-xs text-slate-600">{rupiah(b.used)} dari {rupiah(Number(b.monthly_limit))}</p>
+                </div>
               ))}
-            </ul>
-          </section>
-        </>
-      )}
+            </section>
+          )}
 
-      <section aria-label="Transaksi terbaru">
-        <div className="mb-1 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Transaksi terbaru</h2>
-          <Link href="/transaksi" className="text-sm font-medium text-blue-600">Lihat semua</Link>
+          {live.length > 0 && (
+            <section className="card" aria-label="Tren saldo 30 hari">
+              <h2 className="mb-2 text-sm font-semibold">Tren saldo 30 hari</h2>
+              <TrendChart values={series} labels={[fmtDate(days[0]), fmtDate(todayKey)]} />
+            </section>
+          )}
+
+          <section aria-label="Transaksi terbaru">
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Transaksi terbaru</h2>
+              <Link href="/transaksi" className="text-sm font-medium text-blue-600">Lihat semua</Link>
+            </div>
+            {recent.length === 0 ? (
+              <EmptyState title="Belum ada transaksi">Ketuk tombol + di kanan bawah untuk mencatat yang pertama.</EmptyState>
+            ) : (
+              <div className="card !p-1">{recent.map((t) => <TxnRow key={t.id} t={t} />)}</div>
+            )}
+          </section>
         </div>
-        {recent.length === 0 ? (
-          <EmptyState title="Belum ada transaksi">Ketuk tombol + di kanan bawah untuk mencatat yang pertama.</EmptyState>
-        ) : (
-          <div className="card !p-1">{recent.map((t) => <TxnRow key={t.id} t={t} />)}</div>
+
+        {live.length > 0 && (
+          <div className="space-y-4">
+            <section className="card" aria-label="Saldo per dompet">
+              <div className="mb-1 flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Dompet</h2>
+                <Link href="/dompet" className="text-sm font-medium text-blue-600">Kelola</Link>
+              </div>
+              <ul className="divide-y divide-slate-100">
+                {live.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="flex items-center gap-2">
+                      <Icon name="wallet" className="size-4 text-blue-600" /> {a.name}
+                      {a.last4 && <span className="text-xs text-slate-600">••{a.last4}</span>}
+                    </span>
+                    <span className="font-semibold tabular-nums">{rupiah(a.balance)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
         )}
-      </section>
+      </div>
     </div>
   );
 }

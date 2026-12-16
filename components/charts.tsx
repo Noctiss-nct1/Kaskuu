@@ -23,13 +23,14 @@ export function TrendChart({ values, labels }: { values: number[]; labels: strin
     <figure>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="h-32 w-full"
+        preserveAspectRatio="none"
+        className="h-32 w-full md:h-44"
         role="img"
         aria-label={`Tren saldo ${values.length} hari: dari ${rupiah(first)} menjadi ${rupiah(last)}. Terendah ${rupiah(min)}, tertinggi ${rupiah(max)}.`}
       >
         <path d={area} fill="#BFDBFE" opacity="0.5" className="anim-fade" />
-        <polyline points={pts.join(" ")} pathLength={1} className="anim-draw" fill="none" stroke="#2563EB" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(values.length - 1)} cy={y(last)} r="3.5" fill="#2563EB" />
+        <polyline points={pts.join(" ")} className="anim-reveal" fill="none" stroke="#2563EB" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <line x1={x(values.length - 1)} y1={y(last)} x2={x(values.length - 1) + 0.01} y2={y(last)} stroke="#2563EB" strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption className="mt-1 flex justify-between text-[11px] text-slate-600">
         <span>{labels[0]}</span>

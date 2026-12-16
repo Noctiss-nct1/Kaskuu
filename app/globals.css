@@ -71,6 +71,7 @@ body {
 @keyframes shimmer { 100% { transform: translateX(100%); } }
 @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes leave { to { opacity: 0; transform: translateX(24px) scale(0.97); } }
 
@@ -78,6 +79,7 @@ body {
 .anim-pop { animation: pop-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .anim-grow-x { transform-origin: left; animation: grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .anim-grow-y { transform-box: fill-box; transform-origin: bottom; animation: grow-y 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-reveal { animation: reveal 0.9s ease-out 0.1s both; }
 .anim-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1s ease-out 0.1s forwards; }
 .anim-leave { animation: leave 0.25s ease-in forwards; pointer-events: none; }
 .sheet-overlay-in { animation: fade-in 0.2s ease-out both; }
