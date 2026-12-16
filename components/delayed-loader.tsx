@@ -4,11 +4,22 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 // Aturan pemuatan:
-//   < 1 detik  → tidak menampilkan apa pun (konten langsung muncul)
-//   1–3 detik  → kerangka (skeleton) sesuai halaman
-//   ≥ 3 detik  → spinner berputar
-export const SKELETON_AFTER_MS = 1000;
+//   Menu yang BELUM pernah dibuka → kerangka (skeleton) langsung tampil
+//   Menu yang SUDAH pernah dibuka → tanpa skeleton (biasanya langsung muncul dari cache browser)
+//   ≥ 3 detik masih memuat        → spinner berputar
 export const SPINNER_AFTER_MS = 3000;
+
+// Daftar halaman yang sudah pernah tampil penuh di tab ini (hilang saat halaman dimuat ulang penuh).
+const visited = new Set<string>();
+
+/** Dipasang di template.tsx: menandai halaman saat ini sudah pernah dibuka. */
+export function MarkVisited() {
+  const path = usePathname();
+  useEffect(() => {
+    visited.add(path);
+  }, [path]);
+  return null;
+}
 
 type Variant = "home" | "list" | "report" | "form";
 
@@ -113,21 +124,17 @@ function Spinner() {
   );
 }
 
-/** Dipasang di loading.tsx. Muncul bertahap sesuai lamanya halaman dimuat. */
+/** Dipasang di loading.tsx. Skeleton hanya untuk menu yang belum pernah dibuka; spinner bila terlalu lama. */
 export function DelayedLoader() {
   const path = usePathname();
-  const [phase, setPhase] = useState<0 | 1 | 2>(0);
+  const [phase, setPhase] = useState<"skeleton" | "quiet" | "spinner">(() => (visited.has(path) ? "quiet" : "skeleton"));
 
   useEffect(() => {
-    const a = setTimeout(() => setPhase(1), SKELETON_AFTER_MS);
-    const b = setTimeout(() => setPhase(2), SPINNER_AFTER_MS);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
+    const t = setTimeout(() => setPhase("spinner"), SPINNER_AFTER_MS);
+    return () => clearTimeout(t);
   }, []);
 
-  if (phase === 0) return <div className="min-h-[60vh]" aria-busy="true" />;
-  if (phase === 1) return <Skeleton variant={variantFor(path)} />;
-  return <Spinner />;
+  if (phase === "spinner") return <Spinner />;
+  if (phase === "skeleton") return <Skeleton variant={variantFor(path)} />;
+  return <div className="min-h-[60vh]" aria-busy="true" />;
 }

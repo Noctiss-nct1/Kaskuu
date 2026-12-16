@@ -37,6 +37,7 @@ export function Nav({ pending }: { pending: number }) {
             <li key={i.href}>
               <Link
                 href={i.href}
+                prefetch
                 aria-current={active(i.href) ? "page" : undefined}
                 className={`group flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors active:scale-95 ${
                   active(i.href) ? "text-blue-600" : "text-slate-600"
@@ -69,6 +70,7 @@ export function Nav({ pending }: { pending: number }) {
               <li key={i.href}>
                 <Link
                   href={i.href}
+                  prefetch
                   aria-current={active(i.href) ? "page" : undefined}
                   className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 active:scale-[0.98] ${
                     active(i.href) ? "bg-blue-50 text-blue-800" : "text-slate-700 hover:translate-x-1 hover:bg-slate-50"

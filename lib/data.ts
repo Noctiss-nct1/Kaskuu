@@ -7,10 +7,12 @@ import type { AccountWithBalance, Category } from "./types";
 /** Pengguna yang sedang login. Belum login → ke halaman masuk. Data tiap akun dipisahkan oleh RLS di database. */
 export const getSession = cache(async () => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  // Verifikasi token secara lokal (tanpa panggilan jaringan). Sesi yang dicabut dari perangkat lain tetap
+  // dianggap sah sampai tokennya habis masa berlaku (maks. sekitar 1 jam); proxy.ts menyegarkan token itu.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) redirect("/login");
+  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
   return { supabase, user };
 });
 

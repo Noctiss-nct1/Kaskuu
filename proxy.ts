@@ -30,10 +30,10 @@ export async function proxy(request: NextRequest) {
     cookieOptions: { maxAge: SESSION_MAX_AGE },
   });
 
-  // Menyegarkan token sesi sekaligus memeriksa login.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Menyegarkan token sesi sekaligus memeriksa login. getClaims() memverifikasi tanda tangan token secara lokal
+  // (tanpa perjalanan ke server Supabase), jadi jauh lebih cepat daripada getUser() di setiap pindah halaman.
+  const { data: auth } = await supabase.auth.getClaims();
+  const user = auth?.claims?.sub ? auth.claims : null;
 
   // File verifikasi kepemilikan situs Google Search Console (googleXXXXXXXXXXXXXXXX.html) harus terbuka tanpa login.
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/")) || /^\/google[0-9a-f]{16}\.html$/.test(pathname);
