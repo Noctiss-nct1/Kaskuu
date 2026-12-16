@@ -180,3 +180,19 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert or update of email_confirmed_at on auth.users
   for each row execute function public.handle_new_user();
+
+-- ---------------------------------------------------------------------------
+-- Izin akses tabel. Proyek Supabase baru tidak lagi memberi izin otomatis untuk
+-- tabel yang dibuat lewat SQL, sehingga tanpa ini muncul "permission denied".
+-- Peran "anon" (pengunjung tanpa login) sengaja tidak diberi akses ke tabel;
+-- pengguna login dibatasi lagi oleh RLS ke barisnya sendiri.
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated, service_role;
+alter default privileges in schema public
+  grant usage, select on sequences to authenticated, service_role;
