@@ -3,8 +3,10 @@
 import { useActionState, useEffect, useState } from "react";
 import { saveTransaction, type ActionState } from "@/lib/actions";
 import { rupiah, toWibInput } from "@/lib/format";
+import type { ReceiptResult } from "@/lib/receipt";
 import type { Account, Category, TxnType } from "@/lib/types";
 import { SubmitButton } from "./action-form";
+import { ReceiptScan } from "./receipt-scan";
 import { Icon } from "./icons";
 
 export interface TxnFormInitial {
@@ -44,6 +46,8 @@ export function TxnForm({
   const [when, setWhen] = useState(() => toWibInput(initial?.occurred_at ?? new Date()));
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [detailsOpen, setDetailsOpen] = useState(!!initial?.id);
+  const [scanned, setScanned] = useState(false);
   const [state, formAction] = useActionState(saveTransaction, {} as ActionState);
 
   // Ingat akun terakhir yang dipakai supaya mencatat cukup 3 ketukan.
@@ -84,6 +88,19 @@ export function TxnForm({
   }, []);
 
   const cats = categories.filter((c) => c.type === type);
+
+  // Hasil pindai struk mengisi form; pengguna tetap memeriksa dan menekan Simpan sendiri.
+  const applyReceipt = (r: ReceiptResult) => {
+    setType(r.kind);
+    if (r.amount) setDigits(String(r.amount).slice(0, MAX_DIGITS));
+    if (r.merchant) setMerchant(r.merchant);
+    if (r.note) setNote(r.note);
+    if (r.date) setWhen(`${r.date}T${r.time || "12:00"}`);
+    const cat = r.category ? categories.find((c) => c.type === r.kind && c.name === r.category) : undefined;
+    setCategoryId(cat?.id ?? "");
+    setDetailsOpen(true);
+    setScanned(true);
+  };
   const amount = digits ? Number(digits) : 0;
 
   return (
@@ -93,6 +110,17 @@ export function TxnForm({
       <input type="hidden" name="amount" value={digits} />
       <input type="hidden" name="account_id" value={accountId} />
       <input type="hidden" name="category_id" value={categoryId} />
+
+      {!initial?.id && (
+        <>
+          <ReceiptScan categories={categories.map((c) => ({ name: c.name, type: c.type }))} onResult={applyReceipt} />
+          {scanned && (
+            <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800">
+              Terisi dari struk. Periksa dulu jumlah, kategori, dan dompetnya sebelum menyimpan.
+            </p>
+          )}
+        </>
+      )}
 
       <div role="radiogroup" aria-label="Jenis transaksi" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
         {(["keluar", "masuk"] as const).map((t) => (
@@ -157,7 +185,7 @@ export function TxnForm({
         <legend className="label">Akun</legend>
         {live.length === 0 ? (
           <p className="text-sm text-amber-800">
-            Belum ada akun. Buat dulu di Pengaturan → Akun (mis. rekening BCA, e-wallet, atau Tunai).
+            Belum ada dompet. Buat dulu di menu Dompet (mis. rekening BCA, e-wallet, atau Tunai).
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -176,7 +204,7 @@ export function TxnForm({
         )}
       </fieldset>
 
-      <details open={!!initial?.id} className="rounded-xl border border-slate-200 px-3 py-2">
+      <details open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)} className="rounded-xl border border-slate-200 px-3 py-2">
         <summary className="min-h-9 cursor-pointer select-none py-1 text-sm font-medium text-slate-700">
           Tanggal, merchant, catatan
         </summary>

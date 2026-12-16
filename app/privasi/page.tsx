@@ -38,7 +38,7 @@ export default function Privasi() {
           <ul className="list-disc space-y-1 pl-5">
             <li>Kami tidak pernah meminta PIN, OTP, atau kata sandi m-banking Anda.</li>
             <li>Kami tidak menjual atau membagikan data Anda untuk iklan.</li>
-            <li>Kami tidak mengirim data Anda ke layanan kecerdasan buatan (AI).</li>
+            <li>Kami tidak mengirim teks email atau notifikasi bank Anda ke layanan kecerdasan buatan (AI). Satu-satunya yang dikirim ke AI adalah foto struk yang Anda pindai sendiri (lihat bagian Layanan pihak ketiga).</li>
             <li>Kami tidak terhubung ke rekening bank Anda; data hanya masuk lewat email atau teks yang Anda teruskan sendiri.</li>
           </ul>
         </section>
@@ -55,6 +55,7 @@ export default function Privasi() {
             <li><strong>Supabase</strong> — basis data dan autentikasi.</li>
             <li><strong>Vercel</strong> — hosting aplikasi.</li>
             <li><strong>Google</strong> — hanya jika Anda memilih masuk dengan Google.</li>
+            <li><strong>Anthropic</strong> — hanya jika Anda memakai fitur “Pindai struk”. Foto struk yang Anda pilih dikirim lewat server Kaskuu ke layanan Claude milik Anthropic hanya untuk dibaca (jumlah, toko, tanggal). Kaskuu tidak menyimpan foto itu, dan Anthropic memprosesnya sesuai kebijakannya sendiri. Jangan memindai dokumen yang memuat data sensitif lain.</li>
             <li><strong>Cloudflare</strong> — Turnstile (pemeriksaan anti-bot) pada halaman masuk, dan Email Routing bila Anda memakai penerusan email.</li>
           </ul>
         </section>
