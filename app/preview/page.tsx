@@ -3,6 +3,7 @@ import { BudgetBar, CATEGORY_COLORS, Donut, MonthlyBars, TrendChart } from "@/co
 import { Icon } from "@/components/icons";
 import { AppShell } from "@/components/app-shell";
 import { Emblem } from "@/components/emblem";
+import { NotifMenu } from "@/components/notif-menu";
 import { AddFab } from "@/components/add-fab";
 import { ReviewCard } from "@/components/review-card";
 import { Amount, TxnRow, type TxnRowData } from "@/components/txn-ui";
@@ -36,15 +37,21 @@ export default function Preview() {
   return (
     <AppShell initialCollapsed={false} pending={3}>
       <main className="stagger mx-auto w-full max-w-3xl space-y-4 px-4 pb-40 pt-5 md:mx-0 md:max-w-[90rem] md:px-8 md:pb-24 md:pt-8">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-slate-600">Desember 2026</p>
-            <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
-          </div>
-          <Emblem className="h-10 w-auto text-blue-800" />
+        <div className="mb-3 flex items-center justify-end gap-2">
+          <NotifMenu items={[
+            { id: "1", level: "danger", title: "ShopeePay - Kulkas terlambat", detail: "sisa Rp 2.500.000 · sejak 25 Nov 2026", href: "#" },
+            { id: "2", level: "warn", title: "3 transaksi perlu ditinjau", detail: "Transaksi otomatis menunggu persetujuanmu", href: "#" },
+          ]} />
+          <button className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 shadow-sm md:w-auto md:px-4" aria-label="Keluar">
+            <Icon name="logout" className="size-5" /><span className="hidden md:inline">Keluar</span>
+          </button>
+        </div>
+        <header>
+          <p className="text-xs font-medium text-slate-600">Desember 2026</p>
+          <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
         </header>
-        <section className="hero-navy rounded-2xl p-5 text-white shadow-sm">
-          <Emblem variant="gold" className="pointer-events-none absolute right-4 top-1/2 h-[82%] w-auto -translate-y-1/2" />
+        <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm">
+          <Emblem variant="gold" className="pointer-events-none absolute right-5 top-4 h-[calc(100%-2.75rem)] w-auto" />
           <p className="text-sm font-medium text-blue-100">Total saldo</p>
           <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(6_842_150)}</p>
           <p className="mt-2 text-sm text-blue-100">Bulan ini bersih <span className="font-semibold text-white">+{rupiah(4_800_000)}</span></p>

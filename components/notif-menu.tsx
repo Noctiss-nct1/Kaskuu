@@ -1,0 +1,70 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { Notif, NotifLevel } from "@/lib/notifications";
+import { Icon } from "./icons";
+
+const DOT: Record<NotifLevel, string> = {
+  danger: "bg-red-600",
+  warn: "bg-amber-600",
+  info: "bg-blue-600",
+};
+const LEVEL_WORD: Record<NotifLevel, string> = { danger: "Penting", warn: "Perhatian", info: "Info" };
+
+/** Tombol lonceng dengan daftar notifikasi. Ditutup dengan klik di luar atau tombol Esc. */
+export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  const urgent = items.some((i) => i.level === "danger");
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true"
+        aria-label={loading ? "Notifikasi" : items.length ? `Notifikasi, ${items.length} baru` : "Notifikasi, tidak ada yang baru"}
+        className="relative grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-blue-800 shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      >
+        <Icon name="bell" className="size-5" />
+        {items.length > 0 && (
+          <span className={`absolute -right-1 -top-1 min-w-5 rounded-full px-1 text-center text-[11px] font-bold leading-5 text-white ${urgent ? "bg-red-600" : "bg-amber-600"}`} aria-hidden="true">
+            {items.length > 9 ? "9+" : items.length}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div role="region" aria-label="Notifikasi" className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+          <p className="px-2 pb-1 pt-1.5 text-sm font-semibold">Notifikasi</p>
+          {items.length === 0 ? (
+            <p className="px-2 py-5 text-center text-sm text-slate-600">Tidak ada yang perlu diperhatikan sekarang.</p>
+          ) : (
+            <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-auto">
+              {items.map((n) => (
+                <li key={n.id}>
+                  <Link href={n.href} onClick={() => setOpen(false)} className="flex gap-3 rounded-xl px-2 py-2.5 hover:bg-blue-50">
+                    <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${DOT[n.level]}`} aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-slate-900"><span className="sr-only">{LEVEL_WORD[n.level]}: </span>{n.title}</span>
+                      <span className="block text-xs text-slate-600">{n.detail}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

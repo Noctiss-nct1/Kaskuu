@@ -52,7 +52,7 @@ export default async function Cicilan() {
       <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <section className="space-y-3" aria-label="Daftar cicilan">
           {rows.length > 0 && (
-            <div className="hero-navy rounded-2xl p-5 text-white shadow-sm">
+            <div className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm">
               <p className="text-sm font-medium text-blue-100">Sisa semua cicilan</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(remaining)}</p>
               <p className="mt-2 text-sm text-blue-100">

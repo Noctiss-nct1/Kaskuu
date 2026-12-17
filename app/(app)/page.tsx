@@ -73,12 +73,9 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-slate-600">{monthLabel(ym)}</p>
-          <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
-        </div>
-        <Emblem className="h-10 w-auto text-blue-800" />
+      <header>
+        <p className="text-xs font-medium text-slate-600">{monthLabel(ym)}</p>
+        <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
       </header>
 
       <div className={`stagger grid items-start gap-4 ${live.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_24rem]" : ""}`}>
@@ -92,8 +89,8 @@ export default async function Dashboard() {
               <Link href="/dompet#tambah" className="btn-primary mt-3">Tambah dompet pertama</Link>
             </section>
           ) : (
-            <section className="hero-navy rounded-2xl p-5 text-white shadow-sm" aria-label="Total saldo">
-              <Emblem variant="gold" className="pointer-events-none absolute right-4 top-1/2 h-[82%] w-auto -translate-y-1/2" />
+            <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm" aria-label="Total saldo">
+              <Emblem variant="gold" className="pointer-events-none absolute right-5 top-4 h-[calc(100%-2.75rem)] w-auto" />
               <p className="text-sm font-medium text-blue-100">Total saldo</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
               <p className="mt-2 text-sm text-blue-100">
