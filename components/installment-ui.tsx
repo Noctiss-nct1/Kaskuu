@@ -1,7 +1,8 @@
-import { STATUS_LABEL, type Status } from "@/lib/installments";
+import { type Status } from "@/lib/installments";
 import { PROVIDER_BY_KEY } from "@/lib/providers";
 import type { CustomProvider, Installment } from "@/lib/types";
 import type { BadgeSource } from "./provider-badge";
+import { Tx } from "./tx";
 
 const TONE: Record<Status, string> = {
   belum: "bg-slate-100 text-slate-700",
@@ -12,7 +13,7 @@ const TONE: Record<Status, string> = {
 
 /** Status ditulis dengan kata (bukan hanya warna). */
 export function StatusChip({ status }: { status: Status }) {
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[status]}`}>{STATUS_LABEL[status]}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[status]}`}>{status === "belum" ? <Tx>Belum jatuh tempo</Tx> : status === "jatuh_tempo" ? <Tx>{"Jatuh tempo||status"}</Tx> : status === "lunas" ? <Tx>Lunas</Tx> : <Tx>Terlambat</Tx>}</span>;
 }
 
 export function Progress({ value, label }: { value: number; label: string }) {

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { filterProviders, PROVIDERS, sortByRecent } from "@/lib/providers";
 import type { CustomProvider } from "@/lib/types";
 import { Icon } from "./icons";
+import { useT } from "./lang-provider";
 import { ProviderBadge } from "./provider-badge";
 
 /** Kecilkan gambar logo ke maksimal 128 px lalu ubah jadi data URL kecil. */
@@ -31,6 +32,7 @@ export function ProviderPicker({
   /** Dipanggil saat penyedia dipilih, supaya nama cicilan bisa terisi otomatis. */
   onPick: (defaultName: string) => void;
 }) {
+  const t = useT();
   const [value, setValue] = useState(initial);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -81,7 +83,7 @@ export function ProviderPicker({
         {value === "new" ? (
           <>
             <ProviderBadge size={32} src={{ providerKey: null, custom: { id: "", name: newName, color: newColor, logo_data: newLogo || null }, fallbackName: newName || "?" }} />
-            <span className="flex-1 truncate">{newName || "Penyedia buatan sendiri"}</span>
+            <span className="flex-1 truncate">{newName || t("Penyedia buatan sendiri")}</span>
           </>
         ) : chosen ? (
           <>
@@ -89,7 +91,7 @@ export function ProviderPicker({
             <span className="flex-1 truncate">{chosen.label}</span>
           </>
         ) : (
-          <span className="flex-1 text-slate-500">Pilih penyedia cicilan</span>
+          <span className="flex-1 text-slate-500">{t("Pilih penyedia cicilan")}</span>
         )}
         <Icon name="chevron" className={`size-4 shrink-0 transition ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
@@ -99,11 +101,11 @@ export function ProviderPicker({
           <div className="relative mb-2">
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input
-              autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari penyedia…"
-              aria-label="Cari penyedia" className="input min-h-10 pl-9"
+              autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Cari penyedia…")}
+              aria-label={t("Cari penyedia")} className="input min-h-10 pl-9"
             />
           </div>
-          <ul role="listbox" aria-label="Penyedia cicilan" className="max-h-64 space-y-0.5 overflow-auto">
+          <ul role="listbox" aria-label={t("Penyedia cicilan")} className="max-h-64 space-y-0.5 overflow-auto">
             {options.map((o) => (
               <li key={o.key} role="option" aria-selected={value === o.key}>
                 <button
@@ -115,14 +117,14 @@ export function ProviderPicker({
                 </button>
               </li>
             ))}
-            {options.length === 0 && <li className="px-2 py-3 text-sm text-slate-600">Tidak ada yang cocok. Pakai “Lainnya” di bawah.</li>}
+            {options.length === 0 && <li className="px-2 py-3 text-sm text-slate-600">{t("Tidak ada yang cocok. Pakai “Lainnya” di bawah.")}</li>}
             <li role="option" aria-selected={value === "new"}>
               <button
                 type="button" onClick={() => { setValue("new"); setOpen(false); setQ(""); }}
                 className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 text-left text-sm font-medium text-blue-800 hover:bg-blue-50"
               >
                 <span className="grid size-8 place-items-center rounded-xl bg-blue-50"><Icon name="plus" className="size-4" /></span>
-                Lainnya (buat sendiri)
+                {t("Lainnya (buat sendiri)")}
               </button>
             </li>
           </ul>
@@ -132,19 +134,19 @@ export function ProviderPicker({
       {value === "new" && (
         <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div>
-            <label className="label" htmlFor="np-name">Nama penyedia</label>
+            <label className="label" htmlFor="np-name">{t("Nama penyedia")}</label>
             <input
-              id="np-name" value={newName} maxLength={40} className="input" placeholder="mis. Koperasi Karyawan"
+              id="np-name" value={newName} maxLength={40} className="input" placeholder={t("mis. Koperasi Karyawan")}
               onChange={(e) => { setNewName(e.target.value); onPick(e.target.value); }}
             />
           </div>
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <label className="label" htmlFor="np-color">Warna</label>
+              <label className="label" htmlFor="np-color">{t("Warna")}</label>
               <input id="np-color" type="color" value={newColor} onChange={(e) => setNewColor(e.target.value)} className="h-11 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="label">Logo (opsional)</span>
+              <span className="label">{t("Logo (opsional)")}</span>
               <input
                 ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id="np-logo"
                 onChange={async (e) => {
@@ -152,21 +154,21 @@ export function ProviderPicker({
                   if (!f) return;
                   try {
                     const data = await shrink(f);
-                    if (data.length > 60_000) setLogoError("Gambar terlalu rumit. Pakai gambar yang lebih sederhana.");
+                    if (data.length > 60_000) setLogoError(t("Gambar terlalu rumit. Pakai gambar yang lebih sederhana."));
                     else { setNewLogo(data); setLogoError(""); }
                   } catch {
-                    setLogoError("Gambar tidak bisa dibaca.");
+                    setLogoError(t("Gambar tidak bisa dibaca."));
                   }
                 }}
               />
               <div className="flex items-center gap-2">
-                <label htmlFor="np-logo" className="btn-ghost btn-sm cursor-pointer">{newLogo ? "Ganti logo" : "Unggah logo"}</label>
-                {newLogo && <button type="button" onClick={() => { setNewLogo(""); if (file.current) file.current.value = ""; }} className="btn-ghost btn-sm">Hapus</button>}
+                <label htmlFor="np-logo" className="btn-ghost btn-sm cursor-pointer">{newLogo ? t("Ganti logo") : t("Unggah logo")}</label>
+                {newLogo && <button type="button" onClick={() => { setNewLogo(""); if (file.current) file.current.value = ""; }} className="btn-ghost btn-sm">{t("Hapus")}</button>}
               </div>
               {logoError && <p role="alert" className="mt-1 text-xs font-medium text-red-700">{logoError}</p>}
             </div>
           </div>
-          <p className="text-xs text-slate-600">Tanpa logo, penyedia tampil sebagai avatar huruf berwarna. Logo dikecilkan otomatis.</p>
+          <p className="text-xs text-slate-600">{t("Tanpa logo, penyedia tampil sebagai avatar huruf berwarna. Logo dikecilkan otomatis.")}</p>
         </div>
       )}
     </div>

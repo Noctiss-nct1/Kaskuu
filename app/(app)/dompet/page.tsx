@@ -6,33 +6,37 @@ import { Icon } from "@/components/icons";
 import { deleteAccount, saveAccount, setAccountArchived } from "@/lib/actions";
 import { getAccounts } from "@/lib/data";
 import { rupiah } from "@/lib/format";
+import { getT } from "@/lib/i18n/server";
 import { KIND_LABEL } from "@/lib/types";
 import { splitWallets } from "@/lib/wallets";
 
-export const metadata = { title: "Dompet" };
+export async function generateMetadata() {
+  return { title: (await getT())("Dompet") };
+}
 
 export default async function Dompet() {
+  const t = await getT();
   const accounts = await getAccounts();
   const { live, funds, total, fundTotal } = splitWallets(accounts);
 
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-xl font-bold">Dompet</h1>
+        <h1 className="text-xl font-bold">{t("Dompet")}</h1>
         <p className="text-sm text-slate-600">
-          Tempat uangmu berada: rekening bank, e-wallet, dan tunai. Saldo berjalan = saldo awal + masuk − keluar.
+          {t("Tempat uangmu berada: rekening bank, e-wallet, dan tunai. Saldo berjalan = saldo awal + masuk − keluar.")}
         </p>
       </header>
 
       <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
-        <section className="space-y-3" aria-label="Daftar dompet">
+        <section className="space-y-3" aria-label={t("Daftar dompet")}>
           {live.length > 0 && (
             <div className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm">
-              <p className="text-sm font-medium text-blue-100">Total saldo</p>
+              <p className="text-sm font-medium text-blue-100">{t("Total saldo")}</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
               {funds.length > 0 && (
                 <p className="mt-2 text-sm text-blue-100">
-                  Dana cicilan (terpisah, tidak ikut total): <span className="font-semibold text-white">{rupiah(fundTotal)}</span>
+                  {t("Dana cicilan (terpisah, tidak ikut total):")} <span className="font-semibold text-white">{rupiah(fundTotal)}</span>
                 </p>
               )}
             </div>
@@ -40,9 +44,9 @@ export default async function Dompet() {
 
           {accounts.length === 0 && (
             <div className="card border-blue-200 bg-blue-50">
-              <h2 className="font-semibold text-blue-800">Tambahkan dompet pertamamu</h2>
+              <h2 className="font-semibold text-blue-800">{t("Tambahkan dompet pertamamu")}</h2>
               <p className="mt-1 text-sm text-slate-700">
-                Isi nama dan saldo awalnya supaya saldo di Kaskuu cocok dengan saldo di bank atau e-wallet. Formulirnya ada di sebelah kanan (atau di bawah di ponsel).
+                {t("Isi nama dan saldo awalnya supaya saldo di Kaskuu cocok dengan saldo di bank atau e-wallet. Formulirnya ada di sebelah kanan (atau di bawah di ponsel).")}
               </p>
             </div>
           )}
@@ -61,10 +65,10 @@ export default async function Dompet() {
                         </span>
                       )}
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{a.name}{a.archived && " (diarsipkan)"}</span>
+                        <span className="block truncate text-sm font-medium">{a.name}{a.archived && ` (${t("diarsipkan")})`}</span>
                         <span className="block text-xs text-slate-600">
-                          {KIND_LABEL[a.kind]}{a.last4 ? ` · •••• ${a.last4}` : ""}
-                          {a.is_fund && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">Dana cicilan</span>}
+                          {t(KIND_LABEL[a.kind])}{a.last4 ? ` · •••• ${a.last4}` : ""}
+                          {a.is_fund && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">{t("Dana cicilan")}</span>}
                         </span>
                       </span>
                     </span>
@@ -73,17 +77,17 @@ export default async function Dompet() {
                   <div className="space-y-3 border-t border-slate-100 p-4">
                     <ActionForm action={saveAccount} className="space-y-3">
                       <AccountFields a={a} />
-                      <SubmitButton className="btn-primary btn-sm">Simpan perubahan</SubmitButton>
+                      <SubmitButton className="btn-primary btn-sm">{t("Simpan perubahan")}</SubmitButton>
                     </ActionForm>
                     <div className="flex flex-wrap gap-2">
                       <form action={setAccountArchived}>
                         <input type="hidden" name="id" value={a.id} />
                         <input type="hidden" name="archived" value={a.archived ? "0" : "1"} />
-                        <button className="btn-ghost btn-sm">{a.archived ? "Aktifkan kembali" : "Arsipkan"}</button>
+                        <button className="btn-ghost btn-sm">{a.archived ? t("Aktifkan kembali") : t("Arsipkan")}</button>
                       </form>
                       <ActionForm action={deleteAccount}>
                         <input type="hidden" name="id" value={a.id} />
-                        <SubmitButton className="btn-danger btn-sm" pendingText="…">Hapus</SubmitButton>
+                        <SubmitButton className="btn-danger btn-sm" pendingText="…">{t("Hapus")}</SubmitButton>
                       </ActionForm>
                     </div>
                   </div>
@@ -95,21 +99,21 @@ export default async function Dompet() {
 
         <div className="space-y-4 lg:sticky lg:top-6">
           {live.length >= 2 && (
-            <section id="transfer" className="card scroll-mt-4" aria-label="Transfer antar dompet">
+            <section id="transfer" className="card scroll-mt-4" aria-label={t("Transfer antar dompet")}>
               <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                <Icon name="swap" className="size-4" /> Transfer antar dompet
+                <Icon name="swap" className="size-4" /> {t("Transfer antar dompet")}
               </h2>
               <TransferForm accounts={accounts} />
             </section>
           )}
 
-          <section id="tambah" className="card scroll-mt-4" aria-label="Tambah dompet">
+          <section id="tambah" className="card scroll-mt-4" aria-label={t("Tambah dompet")}>
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-              <Icon name="plus" className="size-4" /> Tambah dompet atau rekening
+              <Icon name="plus" className="size-4" /> {t("Tambah dompet atau rekening")}
             </h2>
             <ActionForm action={saveAccount} className="space-y-3">
               <AccountFields />
-              <SubmitButton className="btn-primary btn-sm">Simpan dompet</SubmitButton>
+              <SubmitButton className="btn-primary btn-sm">{t("Simpan dompet")}</SubmitButton>
             </ActionForm>
           </section>
         </div>

@@ -5,6 +5,7 @@ import { saveInstallment } from "@/lib/actions";
 import { dayKey } from "@/lib/format";
 import type { AccountWithBalance, CustomProvider, Installment } from "@/lib/types";
 import { ActionForm, SubmitButton } from "./action-form";
+import { useT } from "./lang-provider";
 import { MoneyInput } from "./money-input";
 import { ProviderPicker } from "./provider-picker";
 import { Select } from "./select";
@@ -18,6 +19,7 @@ export function InstallmentForm({
   recentKeys: string[];
   accounts: AccountWithBalance[];
 }) {
+  const t = useT();
   const k = i?.id ?? "new";
   const live = accounts.filter((a) => !a.archived);
   const [type, setType] = useState<"bulanan" | "fleksibel">(i?.type ?? "bulanan");
@@ -41,27 +43,27 @@ export function InstallmentForm({
       <input type="hidden" name="type" value={type} />
 
       <div>
-        <span className="label">Penyedia</span>
+        <span className="label">{t("Penyedia")}</span>
         <ProviderPicker custom={custom} recentKeys={recentKeys} initial={initialProvider} onPick={suggest} />
       </div>
 
       <div>
-        <label className="label" htmlFor={`in-${k}`}>Nama cicilan</label>
+        <label className="label" htmlFor={`in-${k}`}>{t("Nama cicilan")}</label>
         <input
           id={`in-${k}`} name="name" required maxLength={60} value={name} onChange={(e) => { setName(e.target.value); autoName.current = ""; }}
-          placeholder="mis. ShopeePay - Kulkas" className="input"
+          placeholder={t("mis. ShopeePay - Kulkas")} className="input"
         />
-        <p className="mt-1 text-xs text-slate-600">Terisi dari penyedia, boleh diubah supaya mudah dikenali.</p>
+        <p className="mt-1 text-xs text-slate-600">{t("Terisi dari penyedia, boleh diubah supaya mudah dikenali.")}</p>
       </div>
 
       <fieldset>
-        <legend className="label">Jenis cicilan</legend>
+        <legend className="label">{t("Jenis cicilan")}</legend>
         <div className="grid grid-cols-2 gap-2">
-          {([["bulanan", "Bulanan", "Nominal tetap tiap bulan"], ["fleksibel", "Fleksibel", "Bayar kapan saja"]] as const).map(([v, t, d]) => (
+          {([["bulanan", t("Bulanan"), t("Nominal tetap tiap bulan")], ["fleksibel", t("Fleksibel"), t("Bayar kapan saja")]] as const).map(([v, title, d]) => (
             <label key={v} className="block">
               <input type="radio" name={`type-${k}`} checked={type === v} onChange={() => setType(v)} className="peer sr-only" />
               <span className="flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:ring-2 peer-checked:ring-blue-600/30 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600">
-                {t}
+                {title}
                 <span className="text-xs font-normal text-slate-600">{d}</span>
               </span>
             </label>
@@ -72,56 +74,56 @@ export function InstallmentForm({
       {type === "bulanan" ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <MoneyInput id={`ma-${k}`} name="monthly_amount" label="Nominal per bulan (Rp)" defaultValue={i?.monthly_amount} required />
+            <MoneyInput id={`ma-${k}`} name="monthly_amount" label={t("Nominal per bulan (Rp)")} defaultValue={i?.monthly_amount} required />
           </div>
           <div>
-            <label className="label" htmlFor={`dd-${k}`}>Tanggal jatuh tempo (1–31)</label>
+            <label className="label" htmlFor={`dd-${k}`}>{t("Tanggal jatuh tempo (1–31)")}</label>
             <input id={`dd-${k}`} name="due_day" type="number" min={1} max={31} required defaultValue={i?.due_day ?? ""} className="input" placeholder="25" />
-            <p className="mt-1 text-xs text-slate-600">Bila bulannya lebih pendek, dipakai hari terakhir bulan itu.</p>
+            <p className="mt-1 text-xs text-slate-600">{t("Bila bulannya lebih pendek, dipakai hari terakhir bulan itu.")}</p>
           </div>
           <div>
-            <label className="label" htmlFor={`tn-${k}`}>Tenor (bulan)</label>
+            <label className="label" htmlFor={`tn-${k}`}>{t("Tenor (bulan)")}</label>
             <input id={`tn-${k}`} name="tenor" type="number" min={1} max={360} required defaultValue={i?.tenor ?? ""} className="input" placeholder="12" />
           </div>
           <div>
-            <label className="label" htmlFor={`sd-${k}`}>Tanggal mulai</label>
+            <label className="label" htmlFor={`sd-${k}`}>{t("Tanggal mulai")}</label>
             <input id={`sd-${k}`} name="start_date" type="date" required defaultValue={i?.start_date ?? today} className="input" />
           </div>
-          <MoneyInput id={`lf-${k}`} name="late_fee" label="Denda keterlambatan (opsional)" defaultValue={i?.late_fee || null} />
+          <MoneyInput id={`lf-${k}`} name="late_fee" label={t("Denda keterlambatan (opsional)")} defaultValue={i?.late_fee || null} />
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <MoneyInput id={`td-${k}`} name="total_debt" label="Sisa utang (Rp)" defaultValue={i?.total_debt} required />
+            <MoneyInput id={`td-${k}`} name="total_debt" label={t("Sisa utang (Rp)")} defaultValue={i?.total_debt} required />
           </div>
           <div>
-            <label className="label" htmlFor={`bo-${k}`}>Mulai pinjam (opsional)</label>
+            <label className="label" htmlFor={`bo-${k}`}>{t("Mulai pinjam (opsional)")}</label>
             <input id={`bo-${k}`} name="borrowed_on" type="date" defaultValue={i?.borrowed_on ?? ""} className="input" />
           </div>
           <div>
-            <label className="label" htmlFor={`do-${k}`}>Jatuh tempo / target lunas (opsional)</label>
+            <label className="label" htmlFor={`do-${k}`}>{t("Jatuh tempo / target lunas (opsional)")}</label>
             <input id={`do-${k}`} name="due_on" type="date" defaultValue={i?.due_on ?? ""} className="input" />
           </div>
           <p className="text-xs text-slate-600 sm:col-span-2">
-            Tanpa jatuh tempo, kewajibanmu dianggap sebesar sisa utang. Dengan jatuh tempo, statusnya berubah menjadi Terlambat bila lewat tanggal itu dan belum lunas.
+            {t("Tanpa jatuh tempo, kewajibanmu dianggap sebesar sisa utang. Dengan jatuh tempo, statusnya berubah menjadi Terlambat bila lewat tanggal itu dan belum lunas.")}
           </p>
         </div>
       )}
 
       <div>
-        <label className="label" htmlFor={`ac-${k}`}>Dompet pembayar</label>
+        <label className="label" htmlFor={`ac-${k}`}>{t("Dompet pembayar")}</label>
         <Select
-          id={`ac-${k}`} name="account_id" defaultValue={defaultAccount} title="Dompet pembayar"
-          options={[{ value: "", label: "Pilih saat membayar" }, ...live.map((a) => ({ value: a.id, label: `${a.name}${a.is_fund ? " (dana cicilan)" : ""}` }))]}
+          id={`ac-${k}`} name="account_id" defaultValue={defaultAccount} title={t("Dompet pembayar")}
+          options={[{ value: "", label: t("Pilih saat membayar") }, ...live.map((a) => ({ value: a.id, label: `${a.name}${a.is_fund ? ` (${t("dana cicilan")})` : ""}` }))]}
         />
       </div>
 
       <div>
-        <label className="label" htmlFor={`nt-${k}`}>Catatan (opsional)</label>
-        <input id={`nt-${k}`} name="note" maxLength={300} defaultValue={i?.note ?? ""} className="input" placeholder="mis. kulkas 2 pintu, no. kontrak …" />
+        <label className="label" htmlFor={`nt-${k}`}>{t("Catatan (opsional)")}</label>
+        <input id={`nt-${k}`} name="note" maxLength={300} defaultValue={i?.note ?? ""} className="input" placeholder={t("mis. kulkas 2 pintu, no. kontrak …")} />
       </div>
 
-      <SubmitButton className="btn-primary btn-sm">{i ? "Simpan perubahan" : "Simpan cicilan"}</SubmitButton>
+      <SubmitButton className="btn-primary btn-sm">{i ? t("Simpan perubahan") : t("Simpan cicilan")}</SubmitButton>
     </ActionForm>
   );
 }

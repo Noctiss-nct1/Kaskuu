@@ -6,6 +6,7 @@ import { rupiah } from "@/lib/format";
 import { REDISTRIBUTE_LABEL, type Redistribute } from "@/lib/installment-plan";
 import type { Period } from "@/lib/installment-calc";
 import { ActionForm, SubmitButton } from "./action-form";
+import { useT } from "./lang-provider";
 import { ProviderBadge, type BadgeSource } from "./provider-badge";
 import { Select } from "./select";
 
@@ -29,6 +30,7 @@ export function AllocationForm({
   redistribute: Redistribute;
   items: AllocItem[];
 }) {
+  const t = useT();
   const [period, setPeriod] = useState<string>(p0);
   const [redistribute, setRedistribute] = useState<string>(r0);
   const [total, setTotal] = useState(t0 ? String(t0) : "");
@@ -42,41 +44,41 @@ export function AllocationForm({
     <ActionForm action={saveAllocation} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor="al-period" className="label">Menyisihkan setiap</label>
+          <label htmlFor="al-period" className="label">{t("Menyisihkan setiap")}</label>
           <Select
-            id="al-period" name="period" value={period} onChange={setPeriod} title="Periode"
-            options={[{ value: "hari", label: "Hari" }, { value: "minggu", label: "Minggu (7 hari)" }, { value: "bulan", label: "Bulan" }]}
+            id="al-period" name="period" value={period} onChange={setPeriod} title={t("Periode")}
+            options={[{ value: "hari", label: t("Hari") }, { value: "minggu", label: t("Minggu (7 hari)") }, { value: "bulan", label: t("Bulan") }]}
           />
         </div>
         <div>
-          <label htmlFor="al-total" className="label">Dana yang disisihkan (Rp)</label>
+          <label htmlFor="al-total" className="label">{t("Dana yang disisihkan (Rp)")}</label>
           <input type="hidden" name="total" value={total} />
           <input id="al-total" inputMode="numeric" autoComplete="off" placeholder="0" className="input" value={show(total)} onChange={(e) => setTotal(digitsOf(e.target.value))} />
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor="al-redis" className="label">Alihkan alokasi yang bebas</label>
+          <label htmlFor="al-redis" className="label">{t("Alihkan alokasi yang bebas")}</label>
           <Select
-            id="al-redis" name="redistribute" value={redistribute} onChange={setRedistribute} title="Alihkan alokasi yang bebas"
-            options={(Object.keys(REDISTRIBUTE_LABEL) as Redistribute[]).map((k) => ({ value: k, label: REDISTRIBUTE_LABEL[k] }))}
+            id="al-redis" name="redistribute" value={redistribute} onChange={setRedistribute} title={t("Alihkan alokasi yang bebas")}
+            options={(Object.keys(REDISTRIBUTE_LABEL) as Redistribute[]).map((k) => ({ value: k, label: t(REDISTRIBUTE_LABEL[k]) }))}
           />
           <p className="mt-1 text-xs text-slate-600">
-            Bila menyala, dana yang belum dialokasikan dan yang dilepas cicilan yang sudah lunas dipakai untuk mempercepat cicilan lain.
+            {t("Bila menyala, dana yang belum dialokasikan dan yang dilepas cicilan yang sudah lunas dipakai untuk mempercepat cicilan lain.")}
           </p>
         </div>
       </div>
 
-      <ul className="space-y-2" aria-label="Alokasi per cicilan">
+      <ul className="space-y-2" aria-label={t("Alokasi per cicilan")}>
         {items.map((i) => (
           <li key={i.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-2">
             <ProviderBadge src={i.src} size={36} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{i.name}</span>
-              <span className="block text-xs text-slate-600">Sisa {rupiah(i.remaining)}</span>
+              <span className="block text-xs text-slate-600">{t("Sisa {amount}", { amount: rupiah(i.remaining) })}</span>
             </span>
             <span className="w-32 shrink-0">
               <input type="hidden" name={`alloc_${i.id}`} value={alloc[i.id] ?? ""} />
               <input
-                inputMode="numeric" autoComplete="off" placeholder="0" aria-label={`Alokasi ${i.name} per ${period}`} className="input min-h-10 text-right"
+                inputMode="numeric" autoComplete="off" placeholder="0" aria-label={t("Alokasi {name} per {period}", { name: i.name, period: t(period) })} className="input min-h-10 text-right"
                 value={show(alloc[i.id] ?? "")} onChange={(e) => setAlloc((a) => ({ ...a, [i.id]: digitsOf(e.target.value) }))}
               />
             </span>
@@ -85,11 +87,11 @@ export function AllocationForm({
       </ul>
 
       <p className={`text-sm font-medium ${free < 0 ? "text-red-700" : "text-slate-700"}`} role="status">
-        Dialokasikan {rupiah(sum)} dari {rupiah(totalN)} ·{" "}
-        {free < 0 ? `kelebihan ${rupiah(-free)} (kurangi alokasi)` : `belum dialokasikan ${rupiah(free)}`}
+        {t("Dialokasikan {a} dari {b}", { a: rupiah(sum), b: rupiah(totalN) })} ·{" "}
+        {free < 0 ? t("kelebihan {amount} (kurangi alokasi)", { amount: rupiah(-free) }) : t("belum dialokasikan {amount}", { amount: rupiah(free) })}
       </p>
 
-      <SubmitButton className="btn-primary btn-sm">Simpan alokasi</SubmitButton>
+      <SubmitButton className="btn-primary btn-sm">{t("Simpan alokasi")}</SubmitButton>
     </ActionForm>
   );
 }

@@ -9,6 +9,7 @@ import { fmtDate, rupiah } from "@/lib/format";
 import type { Period } from "@/lib/installment-calc";
 import { REDISTRIBUTE_LABEL, simulate, targetPlan, type PlanItem, type Redistribute } from "@/lib/installment-plan";
 import { isIsoDate, summarize } from "@/lib/installments";
+import { getLang, getT } from "@/lib/i18n/server";
 
 const MODES: Redistribute[] = ["off", "kecil", "besar"];
 const SHOWN_ROWS = 40;
@@ -16,11 +17,15 @@ const SHOWN_ROWS = 40;
 type Data = Awaited<ReturnType<typeof getInstallments>>;
 
 /** Tampilan halaman simulasi; data diambil oleh halaman pemanggil. */
-export function SimulationView({ data, settings, sp, today }: { data: Data; settings: AllocSettings; sp: Record<string, string | string[] | undefined>; today: string }) {
+export async function SimulationView({ data, settings, sp, today }: { data: Data; settings: AllocSettings; sp: Record<string, string | string[] | undefined>; today: string }) {
+  const t = await getT();
+  const lang = await getLang();
+  /** Satuan waktu dengan jumlah ("3 minggu" / "3 weeks"). */
+  const unit = (n: number, u: string) => (lang === "en" && n !== 1 ? `${t(u)}s` : t(u));
 
   const back = (
     <Link href="/cicilan" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
-      <Icon name="chevron" className="size-4 rotate-180" /> Cicilan
+      <Icon name="chevron" className="size-4 rotate-180" /> {t("Cicilan")}
     </Link>
   );
 
@@ -29,8 +34,8 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
       <div className="space-y-4">
         {back}
         <section className="card border-amber-600/40 bg-amber-50">
-          <h2 className="font-semibold text-amber-900">Database perlu diperbarui</h2>
-          <p className="mt-1 text-sm text-slate-700">Jalankan SQL Tahap 3 dan 5 di Supabase, lalu muat ulang halaman ini.</p>
+          <h2 className="font-semibold text-amber-900">{t("Database perlu diperbarui")}</h2>
+          <p className="mt-1 text-sm text-slate-700">{t("Jalankan SQL Tahap 3 dan 5 di Supabase, lalu muat ulang halaman ini.")}</p>
         </section>
       </div>
     );
@@ -65,20 +70,20 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
     <div className="space-y-4">
       {back}
       <header>
-        <h1 className="text-xl font-bold">Alokasi &amp; simulasi lunas</h1>
-        <p className="text-sm text-slate-600">Atur berapa yang disisihkan tiap {period}, bagi ke cicilan fleksibel, lalu lihat kapan semuanya lunas.</p>
+        <h1 className="text-xl font-bold">{t("Alokasi & simulasi lunas")}</h1>
+        <p className="text-sm text-slate-600">{t("Atur berapa yang disisihkan tiap {period}, bagi ke cicilan fleksibel, lalu lihat kapan semuanya lunas.", { period: t(period) })}</p>
       </header>
 
       {flex.length === 0 ? (
-        <EmptyState title="Belum ada cicilan fleksibel yang berjalan">
-          Alokasi dan simulasi dipakai untuk cicilan <strong>fleksibel</strong> (bayar kapan saja). Cicilan bulanan sudah punya jadwal tetap di halaman rinciannya.
+        <EmptyState title={t("Belum ada cicilan fleksibel yang berjalan")}>
+          {t("Alokasi dan simulasi dipakai untuk cicilan fleksibel (bayar kapan saja). Cicilan bulanan sudah punya jadwal tetap di halaman rinciannya.")}
         </EmptyState>
       ) : (
         <div className="stagger grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          <section className="card lg:sticky lg:top-6" aria-label="Alokasi">
-            <h2 className="mb-3 text-sm font-semibold">Dana &amp; alokasi</h2>
+          <section className="card lg:sticky lg:top-6" aria-label={t("Alokasi")}>
+            <h2 className="mb-3 text-sm font-semibold">{t("Dana & alokasi")}</h2>
             {!settings.ready && (
-              <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Menyimpan alokasi butuh SQL Tahap 5. Jalankan dulu di Supabase.</p>
+              <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{t("Menyimpan alokasi butuh SQL Tahap 5. Jalankan dulu di Supabase.")}</p>
             )}
             <AllocationForm
               period={period} total={settings.total} redistribute={settings.redistribute}
@@ -87,60 +92,60 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
           </section>
 
           <div className="min-w-0 space-y-4">
-            <form action="/cicilan/simulasi" className="card grid gap-3 sm:grid-cols-2" aria-label="Pengaturan simulasi">
+            <form action="/cicilan/simulasi" className="card grid gap-3 sm:grid-cols-2" aria-label={t("Pengaturan simulasi")}>
               <div>
-                <label htmlFor="sim-start" className="label">Mulai menyisihkan</label>
+                <label htmlFor="sim-start" className="label">{t("Mulai menyisihkan")}</label>
                 <input id="sim-start" name="mulai" type="date" defaultValue={start} className="input" />
               </div>
               <div>
-                <label htmlFor="sim-alih" className="label">Alihkan alokasi yang bebas</label>
+                <label htmlFor="sim-alih" className="label">{t("Alihkan alokasi yang bebas")}</label>
                 <Select
-                  id="sim-alih" name="alih" defaultValue={mode} title="Alihkan alokasi yang bebas"
-                  options={MODES.map((m) => ({ value: m, label: REDISTRIBUTE_LABEL[m] }))}
+                  id="sim-alih" name="alih" defaultValue={mode} title={t("Alihkan alokasi yang bebas")}
+                  options={MODES.map((m) => ({ value: m, label: t(REDISTRIBUTE_LABEL[m]) }))}
                 />
               </div>
               <div>
-                <label htmlFor="sim-target" className="label">Target lunas dalam (opsional)</label>
-                <input id="sim-target" name="target" type="number" min={1} max={3650} defaultValue={target ? targetN : ""} placeholder="mis. 30" className="input" />
+                <label htmlFor="sim-target" className="label">{t("Target lunas dalam (opsional)")}</label>
+                <input id="sim-target" name="target" type="number" min={1} max={3650} defaultValue={target ? targetN : ""} placeholder={t("mis. 30")} className="input" />
               </div>
               <div>
-                <label htmlFor="sim-unit" className="label">Satuan target</label>
+                <label htmlFor="sim-unit" className="label">{t("Satuan target")}</label>
                 <Select
-                  id="sim-unit" name="satuan" defaultValue={targetUnit} title="Satuan target"
-                  options={[{ value: "hari", label: "Hari" }, { value: "minggu", label: "Minggu" }, { value: "bulan", label: "Bulan" }]}
+                  id="sim-unit" name="satuan" defaultValue={targetUnit} title={t("Satuan target")}
+                  options={[{ value: "hari", label: t("Hari") }, { value: "minggu", label: t("Minggu") }, { value: "bulan", label: t("Bulan") }]}
                 />
               </div>
-              <button className="btn-primary btn-sm sm:col-span-2 sm:w-fit">Hitung ulang</button>
+              <button className="btn-primary btn-sm sm:col-span-2 sm:w-fit">{t("Hitung ulang")}</button>
             </form>
 
             {!res ? (
-              <EmptyState title="Isi dana yang disisihkan dulu">Masukkan dana per {period} dan alokasi tiap cicilan di sebelah kiri, lalu simpan.</EmptyState>
+              <EmptyState title={t("Isi dana yang disisihkan dulu")}>{t("Masukkan dana per {period} dan alokasi tiap cicilan di sebelah kiri, lalu simpan.", { period: t(period) })}</EmptyState>
             ) : (
               <>
-                <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm" aria-label="Hasil simulasi">
+                <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm" aria-label={t("Hasil simulasi")}>
                   <p className="text-sm font-medium text-blue-100">
-                    {res.endDate ? "Semua cicilan fleksibel lunas pada" : "Perkiraan lunas"}
+                    {res.endDate ? t("Semua cicilan fleksibel lunas pada") : t("Perkiraan lunas")}
                   </p>
-                  <p className="mt-1 text-3xl font-bold">{res.endDate ? fmtDate(res.endDate) : "Belum bisa dihitung"}</p>
+                  <p className="mt-1 text-3xl font-bold">{res.endDate ? fmtDate(res.endDate, lang) : t("Belum bisa dihitung")}</p>
                   <p className="mt-2 text-sm text-blue-100">
-                    {res.periods != null ? <>{res.periods} {period} · </> : null}
-                    disisihkan {rupiah(settings.total)} per {period} mulai {fmtDate(start)} · {REDISTRIBUTE_LABEL[mode].toLowerCase()}
+                    {res.periods != null ? <>{res.periods} {unit(res.periods, period)} · </> : null}
+                    {t("disisihkan {amount} per {period} mulai {date}", { amount: rupiah(settings.total), period: t(period), date: fmtDate(start, lang) })} · {t(REDISTRIBUTE_LABEL[mode]).toLowerCase()}
                   </p>
                 </section>
 
                 {res.stuck.length > 0 && (
                   <p role="alert" className="rounded-xl border border-amber-600/40 bg-amber-50 p-3 text-sm text-amber-900">
-                    Belum dialokasikan: <strong>{res.stuck.map((s) => s.name).join(", ")}</strong>. Beri alokasi atau nyalakan pengalihan supaya ikut lunas.
+                    {t("Belum dialokasikan:")} <strong>{res.stuck.map((s) => s.name).join(", ")}</strong>. {t("Beri alokasi atau nyalakan pengalihan supaya ikut lunas.")}
                   </p>
                 )}
-                {res.truncated && <p className="text-xs text-slate-600">Simulasi dihentikan setelah 1.200 periode; tambah dana atau alokasi agar lebih cepat.</p>}
+                {res.truncated && <p className="text-xs text-slate-600">{t("Simulasi dihentikan setelah 1.200 periode; tambah dana atau alokasi agar lebih cepat.")}</p>}
 
-                <section className="card !p-0" aria-label="Per cicilan">
-                  <h2 className="px-4 pt-4 text-sm font-semibold">Per cicilan</h2>
+                <section className="card !p-0" aria-label={t("Per cicilan")}>
+                  <h2 className="px-4 pt-4 text-sm font-semibold">{t("Per cicilan")}</h2>
                   <div className="overflow-x-auto overscroll-x-contain p-2">
                     <table className="w-full min-w-[34rem] text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
                       <thead className="text-xs text-slate-600">
-                        <tr><th className="px-2 py-1.5 font-medium">Cicilan</th><th className="px-2 py-1.5 text-right font-medium">Sisa</th><th className="px-2 py-1.5 text-right font-medium">Alokasi</th><th className="px-2 py-1.5 text-right font-medium">Lunas pada</th><th className="px-2 py-1.5 text-right font-medium">Bayar terakhir</th></tr>
+                        <tr><th className="px-2 py-1.5 font-medium">{t("Cicilan")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Sisa")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Alokasi")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Lunas pada")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Bayar terakhir")}</th></tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {items.map((it) => {
@@ -150,10 +155,10 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
                               <td className="px-2 py-2 font-medium">{it.name}</td>
                               <td className="px-2 py-2 text-right tabular-nums">{rupiah(it.remaining)}</td>
                               <td className="px-2 py-2 text-right tabular-nums">{it.allocation ? rupiah(it.allocation) : "—"}</td>
-                              <td className="px-2 py-2 text-right">{d ? <>{fmtDate(d.date)}<span className="block text-xs text-slate-600">{d.n} {period}</span></> : "—"}</td>
+                              <td className="px-2 py-2 text-right">{d ? <>{fmtDate(d.date, lang)}<span className="block text-xs text-slate-600">{d.n} {unit(d.n, period)}</span></> : "—"}</td>
                               <td className="px-2 py-2 text-right tabular-nums">
                                 {d ? rupiah(d.last) : "—"}
-                                {d && it.allocation > 0 && d.last < it.allocation && <span className="block text-xs text-slate-600">lebih kecil</span>}
+                                {d && it.allocation > 0 && d.last < it.allocation && <span className="block text-xs text-slate-600">{t("lebih kecil")}</span>}
                               </td>
                             </tr>
                           );
@@ -163,21 +168,21 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
                   </div>
                 </section>
 
-                <section className="card !p-0" aria-label="Perbandingan skenario">
-                  <h2 className="px-4 pt-4 text-sm font-semibold">Bandingkan pengalihan</h2>
+                <section className="card !p-0" aria-label={t("Perbandingan skenario")}>
+                  <h2 className="px-4 pt-4 text-sm font-semibold">{t("Bandingkan pengalihan")}</h2>
                   <div className="overflow-x-auto overscroll-x-contain p-2">
                     <table className="w-full min-w-[28rem] text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
                       <thead className="text-xs text-slate-600">
-                        <tr><th className="px-2 py-1.5 font-medium">Skenario</th><th className="px-2 py-1.5 text-right font-medium">Lunas semua</th><th className="px-2 py-1.5 text-right font-medium">Lama</th></tr>
+                        <tr><th className="px-2 py-1.5 font-medium">{t("Skenario")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Lunas semua")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Lama")}</th></tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {scenarios.map(({ m, r }) => {
                           const faster = base?.periods != null && r.periods != null ? base.periods - r.periods : 0;
                           return (
                             <tr key={m} className={m === mode ? "bg-blue-50/60 font-semibold" : ""}>
-                              <td className="px-2 py-2">{REDISTRIBUTE_LABEL[m]}{m === mode && <span className="ml-2 text-xs font-normal text-blue-800">dipakai</span>}</td>
-                              <td className="px-2 py-2 text-right">{r.endDate ? fmtDate(r.endDate) : "Belum lunas"}</td>
-                              <td className="px-2 py-2 text-right">{r.periods != null ? `${r.periods} ${period}` : "—"}{faster > 0 && <span className="block text-xs font-normal text-green-700">{faster} {period} lebih cepat</span>}</td>
+                              <td className="px-2 py-2">{t(REDISTRIBUTE_LABEL[m])}{m === mode && <span className="ml-2 text-xs font-normal text-blue-800">{t("dipakai")}</span>}</td>
+                              <td className="px-2 py-2 text-right">{r.endDate ? fmtDate(r.endDate, lang) : t("Belum lunas")}</td>
+                              <td className="px-2 py-2 text-right">{r.periods != null ? `${r.periods} ${unit(r.periods, period)}` : "—"}{faster > 0 && <span className="block text-xs font-normal text-green-700">{t("{n} {unit} lebih cepat", { n: faster, unit: unit(faster, period) })}</span>}</td>
                             </tr>
                           );
                         })}
@@ -186,22 +191,22 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
                   </div>
                 </section>
 
-                <section className="card !p-0" aria-label="Jadwal pembayaran">
-                  <h2 className="px-4 pt-4 text-sm font-semibold">Jadwal pembayaran</h2>
+                <section className="card !p-0" aria-label={t("Jadwal pembayaran")}>
+                  <h2 className="px-4 pt-4 text-sm font-semibold">{t("Jadwal pembayaran")}</h2>
                   <div className="overflow-x-auto overscroll-x-contain p-2">
                     <table className="w-full text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap" style={{ minWidth: `${14 + items.length * 7}rem` }}>
                       <thead className="text-xs text-slate-600">
                         <tr>
-                          <th className="px-2 py-1.5 font-medium">Ke</th><th className="px-2 py-1.5 font-medium">Tanggal</th>
+                          <th className="px-2 py-1.5 font-medium">{t("Ke||nomor")}</th><th className="px-2 py-1.5 font-medium">{t("Tanggal")}</th>
                           {items.map((it) => <th key={it.id} className="px-2 py-1.5 text-right font-medium">{it.name}</th>)}
-                          <th className="px-2 py-1.5 text-right font-medium">Total</th><th className="px-2 py-1.5 text-right font-medium">Sisa utang</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{t("Total")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Sisa utang")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {rowsShown.map((row) => (
                           <tr key={row.n}>
                             <td className="px-2 py-2 tabular-nums">{row.n}</td>
-                            <td className="px-2 py-2 whitespace-nowrap">{fmtDate(row.date)}</td>
+                            <td className="px-2 py-2 whitespace-nowrap">{fmtDate(row.date, lang)}</td>
                             {items.map((it) => <td key={it.id} className="px-2 py-2 text-right tabular-nums">{row.pays[it.id] ? rupiah(row.pays[it.id]) : "—"}</td>)}
                             <td className="px-2 py-2 text-right font-semibold tabular-nums">{rupiah(row.total)}</td>
                             <td className="px-2 py-2 text-right tabular-nums">{rupiah(row.left)}</td>
@@ -212,12 +217,12 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
                   </div>
                   {res.rows.length > SHOWN_ROWS && (
                     <p className="px-4 pb-3 text-xs text-slate-600">
-                      {showAll ? "Menampilkan semua periode." : `Menampilkan ${SHOWN_ROWS} dari ${res.rows.length} periode.`}{" "}
+                      {showAll ? t("Menampilkan semua periode.") : t("Menampilkan {n} dari {total} periode.", { n: SHOWN_ROWS, total: res.rows.length })}{" "}
                       <Link
                         href={`/cicilan/simulasi?mulai=${start}&alih=${mode}${targetN ? `&target=${targetN}&satuan=${targetUnit}` : ""}${showAll ? "" : "&semua=1"}`}
                         className="font-medium text-blue-800 underline"
                       >
-                        {showAll ? "Tampilkan lebih sedikit" : "Tampilkan semua"}
+                        {showAll ? t("Tampilkan lebih sedikit") : t("Tampilkan semua")}
                       </Link>
                     </p>
                   )}
@@ -226,27 +231,27 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
             )}
 
             {target && (
-              <section className="card space-y-3" aria-label="Hitung target">
-                <h2 className="text-sm font-semibold">Agar lunas dalam {targetN} {targetUnit}</h2>
+              <section className="card space-y-3" aria-label={t("Hitung target")}>
+                <h2 className="text-sm font-semibold">{t("Agar lunas dalam {n} {unit}", { n: targetN, unit: unit(targetN, targetUnit) })}</h2>
                 <ul className="divide-y divide-slate-100 text-sm">
                   {target.perItem.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-                      <span className="min-w-0 truncate">{name.get(p.id)}<span className="block text-xs text-slate-600">sisa {rupiah(p.remaining)}</span></span>
-                      <span className="font-semibold tabular-nums">{rupiah(p.min)} / {targetUnit}</span>
+                      <span className="min-w-0 truncate">{name.get(p.id)}<span className="block text-xs text-slate-600">{t("sisa {amount}", { amount: rupiah(p.remaining) })}</span></span>
+                      <span className="font-semibold tabular-nums">{rupiah(p.min)} / {t(targetUnit)}</span>
                     </li>
                   ))}
                 </ul>
                 <div className="rounded-xl bg-slate-50 p-3 text-sm">
-                  <p>Tanpa pengalihan: total <span className="font-semibold tabular-nums">{rupiah(target.sumMin)}</span> per {targetUnit}.</p>
-                  <p className="mt-1">Dengan pengalihan alokasi bebas: cukup <span className="font-semibold tabular-nums">{rupiah(target.pooledMin)}</span> per {targetUnit}.</p>
-                  {targetUnit !== period && <p className="mt-1 text-xs text-slate-600">Satuan target ({targetUnit}) berbeda dari periode simpanan ({period}); angkanya per {targetUnit}.</p>}
+                  <p>{t("Tanpa pengalihan: total {amount} per {unit}.", { amount: rupiah(target.sumMin), unit: t(targetUnit) })}</p>
+                  <p className="mt-1">{t("Dengan pengalihan alokasi bebas: cukup {amount} per {unit}.", { amount: rupiah(target.pooledMin), unit: t(targetUnit) })}</p>
+                  {targetUnit !== period && <p className="mt-1 text-xs text-slate-600">{t("Satuan target ({unit}) berbeda dari periode simpanan ({period}); angkanya per {unit}.", { unit: t(targetUnit), period: t(period) })}</p>}
                   {settings.total > 0 && targetUnit === period && (
                     <p className={`mt-2 text-xs font-medium ${settings.total >= target.sumMin ? "text-green-700" : settings.total >= target.pooledMin ? "text-amber-800" : "text-red-700"}`}>
                       {settings.total >= target.sumMin
-                        ? "Dana yang kamu sisihkan sekarang sudah cukup."
+                        ? t("Dana yang kamu sisihkan sekarang sudah cukup.")
                         : settings.total >= target.pooledMin
-                          ? "Cukup bila pengalihan dinyalakan dan alokasi dibagi pas."
-                          : `Dana sekarang (${rupiah(settings.total)}) belum cukup untuk target ini.`}
+                          ? t("Cukup bila pengalihan dinyalakan dan alokasi dibagi pas.")
+                          : t("Dana sekarang ({amount}) belum cukup untuk target ini.", { amount: rupiah(settings.total) })}
                     </p>
                   )}
                 </div>

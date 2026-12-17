@@ -10,13 +10,18 @@ import { dayKey, fmtDate, rupiah, startOfLocalDay } from "@/lib/format";
 import { fundSufficientDate, nearestDue, shortfall, suggestDeposits, toCalcItems, depositDate, type Period } from "@/lib/installment-calc";
 import { isIsoDate, parseRupiah, summarize, type Status } from "@/lib/installments";
 import { splitWallets } from "@/lib/wallets";
+import { getLang, getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Cicilan" };
+export async function generateMetadata() {
+  return { title: (await getT())("Cicilan") };
+}
 
 const URGENCY: Record<Status, number> = { terlambat: 0, jatuh_tempo: 1, belum: 2, lunas: 3 };
 
 export default async function Cicilan({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
+  const t = await getT();
+  const lang = await getLang();
   const [data, accounts] = await Promise.all([getInstallments(), getAccounts()]);
   const today = dayKey(new Date());
   const { fundTotal, funds } = splitWallets(accounts);
@@ -24,10 +29,10 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
   if (!data.ready) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-bold">Cicilan</h1>
+        <h1 className="text-xl font-bold">{t("Cicilan")}</h1>
         <section className="card border-amber-600/40 bg-amber-50">
-          <h2 className="font-semibold text-amber-900">Database perlu diperbarui</h2>
-          <p className="mt-1 text-sm text-slate-700">Fitur Cicilan butuh tabel baru. Jalankan SQL Tahap 3 di Supabase (SQL Editor), lalu muat ulang halaman ini.</p>
+          <h2 className="font-semibold text-amber-900">{t("Database perlu diperbarui")}</h2>
+          <p className="mt-1 text-sm text-slate-700">{t("Fitur Cicilan butuh tabel baru. Jalankan SQL Tahap 3 di Supabase (SQL Editor), lalu muat ulang halaman ini.")}</p>
         </section>
       </div>
     );
@@ -61,7 +66,7 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
     const { data: moved } = await supabase
       .from("transactions").select("type,amount")
       .eq("status", "tercatat").in("account_id", funds.map((f) => f.id)).gte("occurred_at", after).limit(5000);
-    fund -= (moved ?? []).reduce((sum, t) => sum + (t.type === "masuk" ? 1 : -1) * Number(t.amount), 0);
+    fund -= (moved ?? []).reduce((sum, m) => sum + (m.type === "masuk" ? 1 : -1) * Number(m.amount), 0);
   }
   const calc = shortfall(toCalcItems(data.installments, data.payments, asOf < today ? asOf : undefined), fund, asOf);
   const plan = suggestDeposits(-Math.min(0, calc.diff), today, asOf);
@@ -70,19 +75,19 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-xl font-bold">Cicilan</h1>
-        <p className="text-sm text-slate-600">Pantau tagihan cicilan dan pinjaman, lengkap dengan jatuh tempo dan pembayarannya.</p>
+        <h1 className="text-xl font-bold">{t("Cicilan")}</h1>
+        <p className="text-sm text-slate-600">{t("Pantau tagihan cicilan dan pinjaman, lengkap dengan jatuh tempo dan pembayarannya.")}</p>
       </header>
 
       <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
-        <section className="space-y-3" aria-label="Daftar cicilan">
+        <section className="space-y-3" aria-label={t("Daftar cicilan")}>
           {rows.length > 0 && (
             <div className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm">
-              <p className="text-sm font-medium text-blue-100">Sisa semua cicilan</p>
+              <p className="text-sm font-medium text-blue-100">{t("Sisa semua cicilan")}</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(remaining)}</p>
               <p className="mt-2 text-sm text-blue-100">
-                {active.length} cicilan berjalan
-                {funds.length > 0 && <> · Dana cicilan: <span className="font-semibold text-white">{rupiah(fundTotal)}</span></>}
+                {t("{n} cicilan berjalan", { n: active.length })}
+                {funds.length > 0 && <> · {t("Dana cicilan")}: <span className="font-semibold text-white">{rupiah(fundTotal)}</span></>}
               </p>
             </div>
           )}
@@ -98,17 +103,17 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
             <Link href="/cicilan/simulasi" className="card flex min-h-14 items-center gap-3 hover:bg-blue-50/50">
               <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-600"><Icon name="target" /></span>
               <span className="flex-1">
-                <span className="block text-sm font-semibold">Alokasi &amp; simulasi lunas</span>
-                <span className="block text-xs text-slate-600">Bagi dana harian, mingguan, atau bulanan ke cicilan fleksibel dan lihat kapan lunas</span>
+                <span className="block text-sm font-semibold">{t("Alokasi & simulasi lunas")}</span>
+                <span className="block text-xs text-slate-600">{t("Bagi dana harian, mingguan, atau bulanan ke cicilan fleksibel dan lihat kapan lunas")}</span>
               </span>
               <Icon name="chevron" className="size-4 text-slate-400" />
             </Link>
           )}
 
           {rows.length === 0 ? (
-            <EmptyState title="Belum ada cicilan">
-              Tambahkan cicilan lewat formulir di sebelah kanan (atau di bawah di ponsel).
-              {funds.length === 0 && <> Sebaiknya buat dulu dompet <Link href="/dompet#tambah" className="font-medium text-blue-800 underline">dana cicilan</Link> untuk menampung uang pembayarannya.</>}
+            <EmptyState title={t("Belum ada cicilan")}>
+              {t("Tambahkan cicilan lewat formulir di sebelah kanan (atau di bawah di ponsel).")}
+              {funds.length === 0 && <> {t("Sebaiknya buat dulu dompet")} <Link href="/dompet#tambah" className="font-medium text-blue-800 underline">{t("dana cicilan")}</Link> {t("untuk menampung uang pembayarannya.")}</>}
             </EmptyState>
           ) : (
             <ul className="space-y-2">
@@ -122,13 +127,13 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
                         <StatusChip status={s.status} />
                       </span>
                       <span className="mt-0.5 block text-xs text-slate-600">
-                        {i.type === "bulanan" ? `Bulanan · ${rupiah(i.monthly_amount ?? 0)} · tgl ${i.due_day}` : "Fleksibel"}
-                        {s.next?.due ? ` · berikutnya ${fmtDate(s.next.due)}` : ""}
+                        {i.type === "bulanan" ? t("Bulanan · {amount} · tgl {day}", { amount: rupiah(i.monthly_amount ?? 0), day: i.due_day ?? "" }) : t("Fleksibel")}
+                        {s.next?.due ? ` · ${t("berikutnya {date}", { date: fmtDate(s.next.due, lang) })}` : ""}
                       </span>
-                      <span className="mt-2 block"><Progress value={s.progress} label={`Progres ${i.name}`} /></span>
+                      <span className="mt-2 block"><Progress value={s.progress} label={t("Progres {name}", { name: i.name })} /></span>
                       <span className="mt-1 flex justify-between text-xs text-slate-600">
-                        <span>Dibayar {rupiah(s.paid)}</span>
-                        <span className="font-semibold text-slate-900">Sisa {rupiah(s.remaining)}</span>
+                        <span>{t("Dibayar {amount}", { amount: rupiah(s.paid) })}</span>
+                        <span className="font-semibold text-slate-900">{t("Sisa {amount}", { amount: rupiah(s.remaining) })}</span>
                       </span>
                     </span>
                     <Icon name="chevron" className="mt-3 size-4 shrink-0 text-slate-400" />
@@ -139,8 +144,8 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
           )}
         </section>
 
-        <section id="tambah" className="card scroll-mt-4 lg:sticky lg:top-6" aria-label="Tambah cicilan">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Icon name="plus" className="size-4" /> Tambah cicilan</h2>
+        <section id="tambah" className="card scroll-mt-4 lg:sticky lg:top-6" aria-label={t("Tambah cicilan")}>
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Icon name="plus" className="size-4" /> {t("Tambah cicilan")}</h2>
           <InstallmentForm custom={data.providers} recentKeys={recent} accounts={accounts} />
         </section>
       </div>
