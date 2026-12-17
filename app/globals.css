@@ -273,6 +273,7 @@ html.dark .auth-emblem { opacity: 0.6; }
 
 /* Header Beranda di HP: pita navy bermotif batik (components/home-banner.tsx), lebar penuh. */
 .home-banner {
+  border-radius: 0 0 1rem 1rem; /* lengkung tipis di sudut bawah */
   overflow: hidden;
   background-color: #193877;
   background-image:
