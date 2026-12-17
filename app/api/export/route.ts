@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { fmtTime, dayKey, startOfWibDay } from "@/lib/format";
+import { fmtTime, dayKey, startOfLocalDay } from "@/lib/format";
 
 // Ekspor CSV transaksi tercatat untuk rentang tanggal (F10). Memakai sesi login + RLS.
 
@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
     .eq("status", "tercatat")
     .order("occurred_at", { ascending: true })
     .limit(50_000);
-  if (isDay(from)) q = q.gte("occurred_at", startOfWibDay(from).toISOString());
-  if (isDay(to)) q = q.lt("occurred_at", new Date(startOfWibDay(to).getTime() + 86_400_000).toISOString());
+  if (isDay(from)) q = q.gte("occurred_at", startOfLocalDay(from).toISOString());
+  if (isDay(to)) q = q.lt("occurred_at", new Date(startOfLocalDay(to).getTime() + 86_400_000).toISOString());
 
   const { data, error } = await q;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

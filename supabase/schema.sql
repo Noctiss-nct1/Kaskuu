@@ -107,11 +107,11 @@ from public.accounts a
 left join public.transactions t on t.account_id = a.id
 group by a.id;
 
--- Ringkasan bulanan (zona waktu WIB)
+-- Ringkasan bulanan (zona waktu WITA)
 create or replace view public.monthly_summary with (security_invoker = true) as
 select
   user_id,
-  to_char(occurred_at at time zone 'Asia/Jakarta', 'YYYY-MM') as month,
+  to_char(occurred_at at time zone 'Asia/Makassar', 'YYYY-MM') as month,
   type,
   sum(amount)::bigint as total
 from public.transactions

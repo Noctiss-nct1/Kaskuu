@@ -4,7 +4,7 @@ import { rupiah, rupiahCompact } from "@/lib/format";
 // Setiap grafik punya teks alternatif; makna warna selalu didukung label/angka di sekitarnya.
 
 export const CATEGORY_COLORS = [
-  "#2563EB", "#0EA5E9", "#6366F1", "#14B8A6", "#F59E0B", "#EC4899", "#64748B", "#84CC16", "#A855F7",
+  "#234aa5", "#0EA5E9", "#6366F1", "#14B8A6", "#F59E0B", "#EC4899", "#64748B", "#84CC16", "#A855F7",
 ];
 
 /** Tren saldo (garis + area), nilai per hari berurutan. */
@@ -29,8 +29,8 @@ export function TrendChart({ values, labels }: { values: number[]; labels: strin
         aria-label={`Tren saldo ${values.length} hari: dari ${rupiah(first)} menjadi ${rupiah(last)}. Terendah ${rupiah(min)}, tertinggi ${rupiah(max)}.`}
       >
         <path d={area} fill="#BFDBFE" opacity="0.5" className="anim-fade" />
-        <polyline points={pts.join(" ")} className="anim-reveal" fill="none" stroke="#2563EB" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        <line x1={x(values.length - 1)} y1={y(last)} x2={x(values.length - 1) + 0.01} y2={y(last)} stroke="#2563EB" strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <polyline points={pts.join(" ")} className="anim-reveal" fill="none" stroke="#234aa5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <line x1={x(values.length - 1)} y1={y(last)} x2={x(values.length - 1) + 0.01} y2={y(last)} stroke="#234aa5" strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption className="mt-1 flex justify-between text-[11px] text-slate-600">
         <span>{labels[0]}</span>

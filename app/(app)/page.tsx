@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { BudgetBar, TrendChart } from "@/components/charts";
 import { ProviderLogo } from "@/components/provider-logo";
+import { Emblem } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { getAccounts, getPendingCount, getSession, pageAll } from "@/lib/data";
-import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfWibDay, startOfWibMonth } from "@/lib/format";
+import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfLocalDay, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Beranda" };
 
@@ -12,9 +13,9 @@ export default async function Dashboard() {
   const { supabase } = await getSession();
   const now = new Date();
   const ym = monthKey(now);
-  const monthStart = startOfWibMonth(ym).toISOString();
+  const monthStart = startOfLocalMonth(ym).toISOString();
   const todayKey = dayKey(now);
-  const trendStart = startOfWibDay(dayKey(new Date(now.getTime() - 29 * 86_400_000)));
+  const trendStart = startOfLocalDay(dayKey(new Date(now.getTime() - 29 * 86_400_000)));
 
   const [accounts, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
     getAccounts(),
@@ -70,9 +71,12 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <p className="text-xs font-medium text-slate-600">{monthLabel(ym)}</p>
-        <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-slate-600">{monthLabel(ym)}</p>
+          <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
+        </div>
+        <Emblem className="h-10 w-auto text-blue-800" />
       </header>
 
       <div className={`stagger grid items-start gap-4 ${live.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_24rem]" : ""}`}>
@@ -86,7 +90,8 @@ export default async function Dashboard() {
               <Link href="/dompet#tambah" className="btn-primary mt-3">Tambah dompet pertama</Link>
             </section>
           ) : (
-            <section className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-sm" aria-label="Total saldo">
+            <section className="hero-navy rounded-2xl p-5 text-white shadow-sm" aria-label="Total saldo">
+              <Emblem variant="gold" className="pointer-events-none absolute right-4 top-1/2 h-[82%] w-auto -translate-y-1/2" />
               <p className="text-sm font-medium text-blue-100">Total saldo</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
               <p className="mt-2 text-sm text-blue-100">

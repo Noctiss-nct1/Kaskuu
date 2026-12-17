@@ -26,7 +26,7 @@ export default async function Dompet() {
       <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <section className="space-y-3" aria-label="Daftar dompet">
           {live.length > 0 && (
-            <div className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-sm">
+            <div className="hero-navy rounded-2xl p-5 text-white shadow-sm">
               <p className="text-sm font-medium text-blue-100">Total semua dompet</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
             </div>

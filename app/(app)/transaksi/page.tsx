@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { getAccounts, getCategories, getSession, one } from "@/lib/data";
-import { dayKey, fmtDay, startOfWibDay } from "@/lib/format";
+import { dayKey, fmtDay, startOfLocalDay } from "@/lib/format";
 
 export const metadata = { title: "Transaksi" };
 
@@ -34,8 +34,8 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
   if (akun) query = query.eq("account_id", akun);
   if (kat === "none") query = query.is("category_id", null);
   else if (kat) query = query.eq("category_id", kat);
-  if (dari) query = query.gte("occurred_at", startOfWibDay(dari).toISOString());
-  if (sampai) query = query.lt("occurred_at", new Date(startOfWibDay(sampai).getTime() + 86_400_000).toISOString());
+  if (dari) query = query.gte("occurred_at", startOfLocalDay(dari).toISOString());
+  if (sampai) query = query.lt("occurred_at", new Date(startOfLocalDay(sampai).getTime() + 86_400_000).toISOString());
   if (q) {
     const safe = q.replace(/[,()%*\\]/g, " ").trim();
     if (safe) query = query.or(`merchant.ilike.%${safe}%,note.ilike.%${safe}%`);

@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { saveTransaction, type ActionState } from "@/lib/actions";
-import { rupiah, toWibInput } from "@/lib/format";
+import { rupiah, toLocalInput } from "@/lib/format";
 import type { ReceiptResult } from "@/lib/receipt";
 import type { Account, Category, TxnType } from "@/lib/types";
 import { SubmitButton } from "./action-form";
@@ -45,7 +45,7 @@ export function TxnForm({
   const [digits, setDigits] = useState(initial ? String(initial.amount) : "");
   const [accountId, setAccountId] = useState(initial?.account_id ?? live[0]?.id ?? "");
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
-  const [when, setWhen] = useState(() => toWibInput(initial?.occurred_at ?? new Date()));
+  const [when, setWhen] = useState(() => toLocalInput(initial?.occurred_at ?? new Date()));
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [detailsOpen, setDetailsOpen] = useState(!!initial?.id);
@@ -212,7 +212,7 @@ export function TxnForm({
         </summary>
         <div className="space-y-3 pb-2 pt-2">
           <div>
-            <label htmlFor="occurred_at" className="label">Tanggal &amp; waktu (WIB)</label>
+            <label htmlFor="occurred_at" className="label">Tanggal &amp; waktu (WITA)</label>
             <input
               id="occurred_at" name="occurred_at" type="datetime-local"
               value={when} onChange={(e) => setWhen(e.target.value)} className="input"

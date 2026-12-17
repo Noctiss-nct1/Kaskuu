@@ -3,7 +3,7 @@ import { CATEGORY_COLORS, Donut, MonthlyBars, type MonthBar } from "@/components
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState } from "@/components/txn-ui";
 import { getCategories, getSession, one, pageAll } from "@/lib/data";
-import { addMonths, isMonthKey, monthKey, monthLabel, rupiah, startOfWibMonth } from "@/lib/format";
+import { addMonths, isMonthKey, monthKey, monthLabel, rupiah, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Laporan" };
 
@@ -15,8 +15,8 @@ export default async function Laporan({ searchParams }: { searchParams: Promise<
   const { supabase } = await getSession();
   const categories = await getCategories();
 
-  const start = startOfWibMonth(ym).toISOString();
-  const end = startOfWibMonth(addMonths(ym, 1)).toISOString();
+  const start = startOfLocalMonth(ym).toISOString();
+  const end = startOfLocalMonth(addMonths(ym, 1)).toISOString();
   const first = addMonths(ym, -5);
 
   const [rows, { data: summary }] = await Promise.all([

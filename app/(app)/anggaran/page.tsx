@@ -2,15 +2,15 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { BudgetBar } from "@/components/charts";
 import { deleteBudget, saveBudget } from "@/lib/actions";
 import { getCategories, getSession, pageAll } from "@/lib/data";
-import { addMonths, monthKey, monthLabel, rupiah, startOfWibMonth } from "@/lib/format";
+import { addMonths, monthKey, monthLabel, rupiah, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Anggaran" };
 
 export default async function Anggaran() {
   const { supabase } = await getSession();
   const ym = monthKey(new Date());
-  const start = startOfWibMonth(ym).toISOString();
-  const end = startOfWibMonth(addMonths(ym, 1)).toISOString();
+  const start = startOfLocalMonth(ym).toISOString();
+  const end = startOfLocalMonth(addMonths(ym, 1)).toISOString();
 
   const [categories, rows, { data: budgetRows }] = await Promise.all([
     getCategories(),

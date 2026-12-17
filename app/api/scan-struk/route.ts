@@ -75,7 +75,7 @@ export async function POST(request: Request) {
           role: "user",
           content: [
             { type: "image", source: { type: "base64", media_type: file.type as (typeof TYPES)[number], data: base64 } },
-            { type: "text", text: `Hari ini: ${today} (WIB).\nDaftar kategori milik pengguna:\n${categoryPrompt(categories)}\n\nBaca struk pada gambar.` },
+            { type: "text", text: `Hari ini: ${today} (WITA).\nDaftar kategori milik pengguna:\n${categoryPrompt(categories)}\n\nBaca struk pada gambar.` },
           ],
         },
       ],

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { parseAccountNumber, parsePhoneNumber } from "./account-number";
 import { encryptText } from "./crypto";
 import { getSession } from "./data";
-import { fromWibInput } from "./format";
+import { fromLocalInput } from "./format";
 import { ingestMessage } from "./ingest";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
@@ -65,7 +65,7 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
   const amount = parseAmountInput(str(fd, "amount"));
   const accountId = str(fd, "account_id");
   let categoryId: string | null = str(fd, "category_id") || null;
-  const when = fromWibInput(str(fd, "occurred_at"));
+  const when = fromLocalInput(str(fd, "occurred_at"));
   const merchant = str(fd, "merchant").slice(0, 120) || null;
   const note = str(fd, "note").slice(0, 300) || null;
 

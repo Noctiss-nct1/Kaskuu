@@ -3,7 +3,7 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveRule, signOut } from "@/lib/actions";
 import { getCategories, getSession } from "@/lib/data";
-import { dayKey, monthKey, startOfWibMonth } from "@/lib/format";
+import { dayKey, monthKey, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Pengaturan" };
 
@@ -15,7 +15,7 @@ export default async function Pengaturan() {
   ]);
   const rules = rulesRes.data ?? [];
   const catById = new Map(categories.map((c) => [c.id, c]));
-  const monthStart = dayKey(startOfWibMonth(monthKey(new Date())));
+  const monthStart = dayKey(startOfLocalMonth(monthKey(new Date())));
 
   return (
     <div className="space-y-4">

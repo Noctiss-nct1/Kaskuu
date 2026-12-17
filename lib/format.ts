@@ -1,6 +1,6 @@
-// Format uang & tanggal. Semua tanggal ditampilkan dalam WIB (Asia/Jakarta, UTC+7, tanpa DST).
+// Format uang & tanggal. Semua tanggal ditampilkan dalam WITA (Asia/Makassar, UTC+8, tanpa DST).
 
-const WIB_OFFSET_MS = 7 * 3600 * 1000;
+const TZ_OFFSET_MS = 8 * 3600 * 1000;
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const MONTHS_LONG = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -26,10 +26,10 @@ export function rupiahCompact(n: number): string {
   return `${s}${a}`;
 }
 
-/** Bagian-bagian tanggal dalam WIB. */
-export function wib(d: Date | string) {
+/** Bagian-bagian tanggal dalam WITA. */
+export function localParts(d: Date | string) {
   const t = new Date(d instanceof Date ? d.getTime() : Date.parse(d));
-  const s = new Date(t.getTime() + WIB_OFFSET_MS);
+  const s = new Date(t.getTime() + TZ_OFFSET_MS);
   return {
     y: s.getUTCFullYear(),
     m: s.getUTCMonth() + 1,
@@ -43,24 +43,24 @@ export function wib(d: Date | string) {
 
 const p2 = (n: number) => String(n).padStart(2, "0");
 
-/** "2026-12-15" (hari menurut WIB) */
+/** "2026-12-15" (hari menurut WITA) */
 export function dayKey(d: Date | string): string {
-  const w = wib(d);
+  const w = localParts(d);
   return `${w.y}-${p2(w.m)}-${p2(w.d)}`;
 }
 
-/** "2026-12" (bulan menurut WIB) */
+/** "2026-12" (bulan menurut WITA) */
 export function monthKey(d: Date | string): string {
-  const w = wib(d);
+  const w = localParts(d);
   return `${w.y}-${p2(w.m)}`;
 }
 
-/** Awal hari/bulan WIB sebagai Date (UTC instant). */
-export function startOfWibDay(key: string): Date {
-  return new Date(`${key}T00:00:00+07:00`);
+/** Awal hari/bulan WITA sebagai Date (UTC instant). */
+export function startOfLocalDay(key: string): Date {
+  return new Date(`${key}T00:00:00+08:00`);
 }
-export function startOfWibMonth(ym: string): Date {
-  return new Date(`${ym}-01T00:00:00+07:00`);
+export function startOfLocalMonth(ym: string): Date {
+  return new Date(`${ym}-01T00:00:00+08:00`);
 }
 
 export function addMonths(ym: string, delta: number): string {
@@ -80,19 +80,19 @@ export function monthLabel(ym: string, short = false): string {
 
 /** "Sen, 14 Des 2026" */
 export function fmtDay(d: Date | string): string {
-  const w = wib(d);
+  const w = localParts(d);
   return `${DAYS_SHORT[w.dow]}, ${w.d} ${MONTHS_SHORT[w.m - 1]} ${w.y}`;
 }
 
 /** "14 Des 2026" */
 export function fmtDate(d: Date | string): string {
-  const w = wib(d);
+  const w = localParts(d);
   return `${w.d} ${MONTHS_SHORT[w.m - 1]} ${w.y}`;
 }
 
 /** "07:01" */
 export function fmtTime(d: Date | string): string {
-  const w = wib(d);
+  const w = localParts(d);
   return `${p2(w.hh)}:${p2(w.mm)}`;
 }
 
@@ -100,16 +100,16 @@ export function fmtDateTime(d: Date | string): string {
   return `${fmtDate(d)} ${fmtTime(d)}`;
 }
 
-/** Nilai untuk <input type="datetime-local"> dalam WIB: "2026-12-15T07:01" */
-export function toWibInput(d: Date | string): string {
-  const w = wib(d);
+/** Nilai untuk <input type="datetime-local"> dalam WITA: "2026-12-15T07:01" */
+export function toLocalInput(d: Date | string): string {
+  const w = localParts(d);
   return `${w.y}-${p2(w.m)}-${p2(w.d)}T${p2(w.hh)}:${p2(w.mm)}`;
 }
 
-/** Kebalikannya: "2026-12-15T07:01" (WIB) → ISO UTC. null bila tidak valid. */
-export function fromWibInput(s: string): string | null {
+/** Kebalikannya: "2026-12-15T07:01" (WITA) → ISO UTC. null bila tidak valid. */
+export function fromLocalInput(s: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return null;
-  const d = new Date(`${s}:00+07:00`);
+  const d = new Date(`${s}:00+08:00`);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
