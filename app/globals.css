@@ -28,7 +28,10 @@ html {
 }
 
 body {
-  background: #f8fafc;
+  /* Biru es: sedikit lebih biru di atas, memudar ke putih kebiruan di bawah. */
+  background-color: #f3f6fb;
+  background-image: linear-gradient(to bottom, #e1e8f5 0, #ecf0f8 320px, #f3f6fb 640px);
+  background-repeat: no-repeat;
   color: #0f172a;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
