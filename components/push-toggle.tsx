@@ -25,7 +25,17 @@ function toKey(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+const PUBLIC_KEY = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
+
+/** Kunci publik VAPID yang benar: 65 byte (87 karakter), diawali 0x04 (huruf B). */
+function validKey(k: string): Uint8Array<ArrayBuffer> | null {
+  try {
+    const bytes = toKey(k);
+    return bytes.length === 65 && bytes[0] === 4 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Tombol aktif/nonaktif notifikasi push di Pengaturan. */
 export function PushToggle() {
@@ -64,8 +74,16 @@ export function PushToggle() {
         setDenied(true);
         return;
       }
+      const key = validKey(PUBLIC_KEY);
+      if (!key) {
+        setMsg({
+          ok: false,
+          text: `Kunci publik di server tidak valid (terbaca ${PUBLIC_KEY.length} karakter, diawali "${PUBLIC_KEY.charAt(0)}"; seharusnya 87 karakter diawali "B"). Periksa NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel: tanpa tanda kutip atau spasi, lalu Redeploy.`,
+        });
+        return;
+      }
       const reg = await navigator.serviceWorker.ready;
-      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(PUBLIC_KEY) });
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       const j = s.toJSON();
       const r = await savePushSubscription({ endpoint: j.endpoint ?? "", p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" });
       if (!r.ok) {
