@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { AuthBackdrop } from "@/components/auth-backdrop";
 import { LoginForm } from "@/components/login-form";
 import { one } from "@/lib/data";
 import { safeNext } from "@/lib/safe-next";
@@ -21,8 +22,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const err = one(sp.error);
   const turnstile = (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "") !== "";
   return (
-    <main className="grid min-h-dvh place-items-center bg-blue-50 px-4 py-10">
-      <div className="w-full max-w-sm">
+    <main className="auth-bg grid min-h-dvh place-items-center px-4 py-10">
+      <AuthBackdrop />
+      <div className="relative z-10 w-full max-w-sm">
         <div className="mb-6 text-center">
           <Image src="/icons/icon-192.png" alt="" width={96} height={96} priority className="mx-auto mb-3 size-24 rounded-[1.4rem] shadow-lg shadow-blue-900/15" />
           <h1 className="sr-only">Kaskuu</h1>
