@@ -1,4 +1,5 @@
 import { menu } from "./menu";
+import { transaksi } from "./transaksi";
 
 /** Kamus Indonesia → Inggris, digabung dari berkas per area. */
-export const EN: Record<string, string> = { ...menu };
+export const EN: Record<string, string> = { ...menu, ...transaksi };

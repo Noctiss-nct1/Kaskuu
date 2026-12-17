@@ -8,6 +8,7 @@ import { Select } from "@/components/select";
 import { changePin, deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveProfile, saveRule } from "@/lib/actions";
 import { getCategories, getProfileInfo, getSession } from "@/lib/data";
 import { dayKey, monthKey, startOfLocalMonth } from "@/lib/format";
+import { categoryName } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
@@ -85,8 +86,8 @@ export default async function Pengaturan() {
       </section>
 
       {/* ── Kategori ── */}
-      <section className="card" aria-label={t("Kategori")}>
-        <h2 className="mb-3 text-sm font-semibold">{t("Kategori")}</h2>
+      <section className="card" aria-label={t("Kategori||daftar")}>
+        <h2 className="mb-3 text-sm font-semibold">{t("Kategori||daftar")}</h2>
         {(["keluar", "masuk"] as const).map((type) => (
           <div key={type} className="mb-3">
             <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">{type === "keluar" ? t("Pengeluaran") : t("Pemasukan")}</h3>
@@ -143,7 +144,7 @@ export default async function Pengaturan() {
               <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0 truncate">
                   <code className="rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-800">{r.pattern}</code>
-                  {" → "}{catById.get(r.category_id)?.icon} {catById.get(r.category_id)?.name ?? "?"}
+                  {" → "}{catById.get(r.category_id)?.icon} {catById.get(r.category_id) ? categoryName(t, catById.get(r.category_id)!.name) : "?"}
                 </span>
                 <form action={deleteRule}>
                   <input type="hidden" name="id" value={r.id} />
@@ -164,7 +165,7 @@ export default async function Pengaturan() {
             <label className="label" htmlFor="r-cat">{t("Kategori")}</label>
             <Select
               id="r-cat" name="category_id" required placeholder={t("Pilih…")} title={t("Kategori")}
-              options={categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.name} (${c.type === "keluar" ? t("keluar") : t("masuk")})` }))}
+              options={categories.map((c) => ({ value: c.id, label: `${c.icon} ${categoryName(t, c.name)} (${c.type === "keluar" ? t("keluar") : t("masuk")})` }))}
             />
           </div>
           <SubmitButton className="btn-primary">{t("Tambah")}</SubmitButton>

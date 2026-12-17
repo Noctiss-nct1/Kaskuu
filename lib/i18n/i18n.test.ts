@@ -50,6 +50,8 @@ describe("terjemahan", () => {
   it("terjemahan memakai teks sumber bila belum ada, dan mengisi isian", () => {
     expect(translate("en", "teks yang belum diterjemahkan")).toBe("teks yang belum diterjemahkan");
     expect(translate("id", "{n} transaksi", { n: 3 })).toBe("3 transaksi");
+    expect(translate("id", "Kategori||daftar")).toBe("Kategori");
+    expect(translate("en", "teks baru||konteks")).toBe("teks baru");
     expect(translate("en", "{n} transaksi", { n: 3 })).toMatch(/3/);
   });
 });

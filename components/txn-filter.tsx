@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { useT } from "./lang-provider";
 import { Select, type SelectOption } from "./select";
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
  * (hanya disembunyikan saat tertutup), jadi nilai filter yang aktif tetap ikut terkirim saat mencari lewat Enter.
  */
 export function TxnFilter({ q, tipe, akun, kat, dari, sampai, accountOptions, categoryOptions }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const active = [akun, kat, dari, sampai].filter(Boolean).length;
@@ -28,9 +30,9 @@ export function TxnFilter({ q, tipe, akun, kat, dari, sampai, accountOptions, ca
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
-      const t = e.target as Element;
+      const el = e.target as Element;
       // Daftar pilihan dropdown buatan sendiri dirender di luar formulir (portal); klik di sana bukan "klik di luar".
-      if (box.current?.contains(t) || t.closest?.("[data-select-sheet],[data-select-pop]")) return;
+      if (box.current?.contains(el) || el.closest?.("[data-select-sheet],[data-select-pop]")) return;
       setOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
@@ -50,8 +52,8 @@ export function TxnFilter({ q, tipe, akun, kat, dari, sampai, accountOptions, ca
         <div className="relative min-w-0 flex-1">
           <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
           <input
-            name="q" defaultValue={q} type="search" placeholder="Cari transaksi"
-            aria-label="Cari transaksi" className="input pl-10"
+            name="q" defaultValue={q} type="search" placeholder={t("Cari transaksi")}
+            aria-label={t("Cari transaksi")} className="input pl-10"
           />
         </div>
         <button
@@ -59,9 +61,9 @@ export function TxnFilter({ q, tipe, akun, kat, dari, sampai, accountOptions, ca
           className={`btn-ghost relative shrink-0 gap-1.5 !px-3 ${active ? "!border-blue-600 !text-blue-800" : ""}`}
         >
           <Icon name="filter" className="size-4" />
-          <span className="text-sm font-semibold">Filter</span>
+          <span className="text-sm font-semibold">{t("Filter")}</span>
           {active > 0 && (
-            <span className="grid min-w-5 place-items-center rounded-full bg-blue-800 px-1 text-[11px] font-bold leading-5 text-white" aria-label={`${active} filter aktif`}>
+            <span className="grid min-w-5 place-items-center rounded-full bg-blue-800 px-1 text-[11px] font-bold leading-5 text-white" aria-label={t("{n} filter aktif", { n: active })}>
               {active}
             </span>
           )}
@@ -69,32 +71,32 @@ export function TxnFilter({ q, tipe, akun, kat, dari, sampai, accountOptions, ca
       </div>
 
       <div
-        id="panel-filter" hidden={!open} role="group" aria-label="Filter transaksi"
+        id="panel-filter" hidden={!open} role="group" aria-label={t("Filter transaksi")}
         className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl sm:inset-x-auto sm:right-0 sm:w-[28rem]"
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label htmlFor="akun" className="label">Akun</label>
-            <Select id="akun" name="akun" defaultValue={akun} title="Akun" options={accountOptions} />
+            <label htmlFor="akun" className="label">{t("Akun")}</label>
+            <Select id="akun" name="akun" defaultValue={akun} title={t("Akun")} options={accountOptions} />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="kategori" className="label">Kategori</label>
-            <Select id="kategori" name="kategori" defaultValue={kat} title="Kategori" options={categoryOptions} />
+            <label htmlFor="kategori" className="label">{t("Kategori")}</label>
+            <Select id="kategori" name="kategori" defaultValue={kat} title={t("Kategori")} options={categoryOptions} />
           </div>
           <div>
-            <label htmlFor="dari" className="label">Dari tanggal</label>
+            <label htmlFor="dari" className="label">{t("Dari tanggal")}</label>
             <input id="dari" name="dari" type="date" defaultValue={dari} className="input" />
           </div>
           <div>
-            <label htmlFor="sampai" className="label">Sampai tanggal</label>
+            <label htmlFor="sampai" className="label">{t("Sampai tanggal")}</label>
             <input id="sampai" name="sampai" type="date" defaultValue={sampai} className="input" />
           </div>
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
           {active > 0 ? (
-            <Link href={tipe ? `/transaksi?tipe=${tipe}` : "/transaksi"} className="text-sm font-semibold text-blue-700 hover:underline">Hapus filter</Link>
+            <Link href={tipe ? `/transaksi?tipe=${tipe}` : "/transaksi"} className="text-sm font-semibold text-blue-700 hover:underline">{t("Hapus filter")}</Link>
           ) : <span />}
-          <button className="btn-primary btn-sm">Terapkan</button>
+          <button className="btn-primary btn-sm">{t("Terapkan")}</button>
         </div>
       </div>
       {tipe && <input type="hidden" name="tipe" value={tipe} />}

@@ -143,7 +143,8 @@ export const menu: Record<string, string> = {
   "Bahasa": "Language",
 
   // Pengaturan: kategori & aturan
-  "Kategori": "Categories",
+  "Kategori||daftar": "Categories",
+  "Kategori": "Category",
   "Ikon {name}": "Icon for {name}",
   "Nama kategori": "Category name",
   "Simpan": "Save",

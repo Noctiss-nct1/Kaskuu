@@ -4,8 +4,12 @@ import { TxnFilter } from "@/components/txn-filter";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { getAccounts, getCategories, getSession, one, withKind } from "@/lib/data";
 import { dayKey, fmtDay, startOfLocalDay } from "@/lib/format";
+import { categoryName } from "@/lib/i18n";
+import { getLang, getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Transaksi" };
+export async function generateMetadata() {
+  return { title: (await getT())("Transaksi") };
+}
 
 type SP = Record<string, string | string[] | undefined>;
 const isDay = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -13,6 +17,8 @@ const isId = (s?: string) => !!s && /^[0-9a-f-]{36}$/i.test(s);
 
 export default async function Transaksi({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
+  const t = await getT();
+  const lang = await getLang();
   const { supabase } = await getSession();
   const [accounts, categories] = await Promise.all([getAccounts(), getCategories()]);
 
@@ -55,9 +61,9 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
   const rows = (data ?? []) as TxnRowData[];
 
   const groups = new Map<string, TxnRowData[]>();
-  for (const t of rows) {
-    const k = dayKey(t.occurred_at);
-    groups.set(k, [...(groups.get(k) ?? []), t]);
+  for (const row of rows) {
+    const k = dayKey(row.occurred_at);
+    groups.set(k, [...(groups.get(k) ?? []), row]);
   }
 
   const href = (over: Record<string, string>) => {
@@ -70,12 +76,13 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
 
   const filtered = !!(q || tipe || akun || kat || dari || sampai);
   const accName = accounts.find((a) => a.id === akun)?.name;
-  const catName = kat === "none" ? "Belum dikategorikan" : categories.find((c) => c.id === kat)?.name;
+  const catRaw = categories.find((c) => c.id === kat)?.name;
+  const catName = kat === "none" ? t("Belum dikategorikan") : catRaw && categoryName(t, catRaw);
 
   return (
     <div className="stagger space-y-4">
       <header className="flex items-end justify-between gap-3">
-        <h1 className="text-xl font-bold">Transaksi</h1>
+        <h1 className="text-xl font-bold">{t("Transaksi")}</h1>
         <a href={`/api/export?dari=${dari}&sampai=${sampai}`} className="btn-ghost btn-sm" download>
           <Icon name="download" className="size-4" /> CSV
         </a>
@@ -83,32 +90,32 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
 
       <TxnFilter
         q={q} tipe={tipe} akun={akun} kat={kat} dari={dari} sampai={sampai}
-        accountOptions={[{ value: "", label: "Semua akun" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+        accountOptions={[{ value: "", label: t("Semua akun") }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
         categoryOptions={[
-          { value: "", label: "Semua kategori" },
-          { value: "none", label: "Belum dikategorikan" },
-          ...categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.name} (${c.type})` })),
+          { value: "", label: t("Semua kategori") },
+          { value: "none", label: t("Belum dikategorikan") },
+          ...categories.map((c) => ({ value: c.id, label: `${c.icon} ${categoryName(t, c.name)} (${c.type === "keluar" ? t("keluar") : t("masuk")})` })),
         ]}
       />
 
-      <nav aria-label="Jenis transaksi" className="flex flex-wrap gap-2">
-        {[["", "Semua"], ["masuk", "Pemasukan"], ["keluar", "Pengeluaran"], ["transfer", "Transfer"]].map(([v, label]) => (
+      <nav aria-label={t("Jenis transaksi")} className="flex flex-wrap gap-2">
+        {[["", t("Semua")], ["masuk", t("Pemasukan")], ["keluar", t("Pengeluaran")], ["transfer", t("Transfer")]].map(([v, label]) => (
           <Link key={v} href={href({ tipe: v })} aria-current={tipe === v ? "true" : undefined} className={`chip ${tipe === v ? "chip-active" : ""}`}>
             {label}
           </Link>
         ))}
-        {filtered && <Link href="/transaksi" className="chip text-blue-800">Hapus filter</Link>}
+        {filtered && <Link href="/transaksi" className="chip text-blue-800">{t("Hapus filter")}</Link>}
       </nav>
 
       {(accName || catName) && (
         <p className="text-xs text-slate-600">
-          Menyaring: {[accName && `akun ${accName}`, catName && `kategori ${catName}`].filter(Boolean).join(", ")}
+          {t("Menyaring:")} {[accName && t("akun {name}", { name: accName }), catName && t("kategori {name}", { name: catName })].filter(Boolean).join(", ")}
         </p>
       )}
 
       {rows.length === 0 ? (
-        <EmptyState title={filtered ? "Tidak ada transaksi yang cocok" : "Belum ada transaksi"}>
-          {filtered ? "Coba ubah atau hapus filter." : "Ketuk tombol + untuk mencatat yang pertama."}
+        <EmptyState title={filtered ? t("Tidak ada transaksi yang cocok") : t("Belum ada transaksi")}>
+          {filtered ? t("Coba ubah atau hapus filter.") : t("Ketuk tombol + untuk mencatat yang pertama.")}
         </EmptyState>
       ) : (
         <div className="space-y-4">
@@ -116,24 +123,25 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
           <div className="space-y-4 2xl:block 2xl:columns-2 2xl:gap-6 2xl:space-y-0">
           {[...groups.entries()].map(([day, list]) => {
             // Transfer saling meniadakan (satu keluar, satu masuk), jadi tidak ikut dihitung dalam selisih harian.
-            const net = list.filter((t) => t.kind !== "transfer").reduce((s, t) => s + (t.type === "masuk" ? 1 : -1) * Number(t.amount), 0);
+            const net = list.filter((x) => x.kind !== "transfer").reduce((s, x) => s + (x.type === "masuk" ? 1 : -1) * Number(x.amount), 0);
             return (
-              <section key={day} aria-label={fmtDay(day)} className="2xl:mb-4 2xl:break-inside-avoid">
+              <section key={day} aria-label={fmtDay(day, lang)} className="2xl:mb-4 2xl:break-inside-avoid">
                 <div className="mb-1 flex items-center justify-between px-2 text-xs font-semibold text-slate-600">
-                  <h2>{fmtDay(day)}</h2>
+                  <h2>{fmtDay(day, lang)}</h2>
                   <Amount type={net >= 0 ? "masuk" : "keluar"} value={Math.abs(net)} className="text-xs" />
                 </div>
-                <div className="card !p-1">{list.map((t) => <TxnRow key={t.id} t={t} />)}</div>
+                <div className="card !p-1">{list.map((x) => <TxnRow key={x.id} t={x} />)}</div>
               </section>
             );
           })}
           </div>
           <p className="text-center text-xs text-slate-600">
-            Menampilkan {rows.length}
-            {count != null && count > rows.length ? ` dari ${count}` : ""} transaksi
+            {count != null && count > rows.length
+              ? t("Menampilkan {n} dari {total} transaksi", { n: rows.length, total: count })
+              : t("Menampilkan {n} transaksi", { n: rows.length })}
           </p>
           {count != null && count > rows.length && (
-            <Link href={`${href({})}${href({}).includes("?") ? "&" : "?"}limit=${limit + 100}`} className="btn-ghost w-full">Muat lebih banyak</Link>
+            <Link href={`${href({})}${href({}).includes("?") ? "&" : "?"}limit=${limit + 100}`} className="btn-ghost w-full">{t("Muat lebih banyak")}</Link>
           )}
         </div>
       )}

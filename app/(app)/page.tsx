@@ -8,6 +8,7 @@ import { InstallmentCard } from "@/components/installment-card";
 import { getAccounts, getInstallments, getPendingCount, getSession, pageAll, pageAllKind } from "@/lib/data";
 import { endOfMonth, nearestDue, shortfall, toCalcItems } from "@/lib/installment-calc";
 import { splitWallets } from "@/lib/wallets";
+import { categoryName } from "@/lib/i18n";
 import { getLang, getT } from "@/lib/i18n/server";
 import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfLocalDay, startOfLocalMonth } from "@/lib/format";
 
@@ -160,7 +161,7 @@ export default async function Dashboard() {
               {alerts.map((b) => (
                 <div key={b.id}>
                   <div className="mb-1 flex justify-between text-sm">
-                    <span>{b.categories?.icon} {b.categories?.name}</span>
+                    <span>{b.categories?.icon} {b.categories ? categoryName(t, b.categories.name) : ""}</span>
                     <span className={`font-semibold ${b.used >= b.monthly_limit ? "text-red-600" : "text-amber-800"}`}>
                       {Math.round((b.used / b.monthly_limit) * 100)}%{b.used >= b.monthly_limit ? ` · ${t("melebihi batas")}` : ""}
                     </span>

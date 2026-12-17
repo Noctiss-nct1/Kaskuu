@@ -3,12 +3,14 @@
 import { useActionState, useEffect, useState } from "react";
 import { saveTransaction, type ActionState } from "@/lib/actions";
 import { rupiah, toLocalInput } from "@/lib/format";
+import { categoryName } from "@/lib/i18n";
 import type { ReceiptResult } from "@/lib/receipt";
 import type { Account, Category, TxnType } from "@/lib/types";
 import { SubmitButton } from "./action-form";
 import { ReceiptScan } from "./receipt-scan";
 import { Icon } from "./icons";
 import { TimeField } from "./time-field";
+import { useT } from "./lang-provider";
 
 export interface TxnFormInitial {
   id?: string;
@@ -41,6 +43,7 @@ export function TxnForm({
   scanEnabled?: boolean;
   onDone?: () => void;
 }) {
+  const t = useT();
   const live = accounts.filter((a) => !a.archived || a.id === initial?.account_id);
   const [type, setType] = useState<TxnType>(initial?.type ?? "keluar");
   const [digits, setDigits] = useState(initial ? String(initial.amount) : "");
@@ -124,47 +127,47 @@ export function TxnForm({
           <ReceiptScan categories={categories.map((c) => ({ name: c.name, type: c.type }))} onResult={applyReceipt} />
           {scanned && (
             <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800">
-              Terisi dari struk. Periksa dulu jumlah, kategori, dan dompetnya sebelum menyimpan.
+              {t("Terisi dari struk. Periksa dulu jumlah, kategori, dan dompetnya sebelum menyimpan.")}
             </p>
           )}
         </>
       )}
 
-      <div role="radiogroup" aria-label="Jenis transaksi" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-        {(["keluar", "masuk"] as const).map((t) => (
+      <div role="radiogroup" aria-label={t("Jenis transaksi")} className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+        {(["keluar", "masuk"] as const).map((k) => (
           <button
-            key={t}
+            key={k}
             type="button"
             role="radio"
-            aria-checked={type === t}
+            aria-checked={type === k}
             onClick={() => {
-              setType(t);
+              setType(k);
               setCategoryId("");
             }}
             className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition ${
-              type === t ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"
+              type === k ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"
             }`}
           >
-            <Icon name={t === "masuk" ? "down" : "up"} className="size-4" />
-            {t === "masuk" ? "Pemasukan" : "Pengeluaran"}
+            <Icon name={k === "masuk" ? "down" : "up"} className="size-4" />
+            {k === "masuk" ? t("Pemasukan") : t("Pengeluaran")}
           </button>
         ))}
       </div>
 
       <div className="rounded-xl bg-blue-50 px-4 py-3 text-center" aria-live="polite">
-        <p className="text-xs font-medium text-slate-600">Jumlah</p>
+        <p className="text-xs font-medium text-slate-600">{t("Jumlah")}</p>
         <p className={`text-3xl font-bold tabular-nums ${amount ? "text-slate-900" : "text-slate-400"}`}>
           {rupiah(amount)}
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Keypad angka">
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("Keypad angka")}>
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "del"].map((k) => (
           <button
             key={k}
             type="button"
             onClick={() => press(k)}
-            aria-label={k === "del" ? "Hapus angka terakhir" : k}
+            aria-label={k === "del" ? t("Hapus angka terakhir") : k}
             className="grid h-14 place-items-center rounded-xl border border-slate-200 bg-white text-xl font-semibold text-slate-900 active:bg-blue-50"
           >
             {k === "del" ? <Icon name="backspace" className="size-6" /> : k}
@@ -173,7 +176,7 @@ export function TxnForm({
       </div>
 
       <fieldset>
-        <legend className="label">Kategori</legend>
+        <legend className="label">{t("Kategori")}</legend>
         <div className="flex flex-wrap gap-2">
           {cats.map((c) => (
             <button
@@ -183,17 +186,17 @@ export function TxnForm({
               onClick={() => setCategoryId(categoryId === c.id ? "" : c.id)}
               className={`chip ${categoryId === c.id ? "chip-active" : ""}`}
             >
-              <span aria-hidden="true">{c.icon}</span> {c.name}
+              <span aria-hidden="true">{c.icon}</span> {categoryName(t, c.name)}
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset>
-        <legend className="label">Akun</legend>
+        <legend className="label">{t("Akun")}</legend>
         {live.length === 0 ? (
           <p className="text-sm text-amber-800">
-            Belum ada dompet. Buat dulu di menu Dompet (mis. rekening BCA, e-wallet, atau Tunai).
+            {t("Belum ada dompet. Buat dulu di menu Dompet (mis. rekening BCA, e-wallet, atau Tunai).")}
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -214,7 +217,7 @@ export function TxnForm({
 
       <details open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)} className="rounded-xl border border-slate-200 px-3 py-2">
         <summary className="min-h-9 cursor-pointer select-none py-1 text-sm font-medium text-slate-700">
-          Tanggal, merchant, catatan
+          {t("Tanggal, merchant, catatan")}
         </summary>
         <div className="space-y-3 pb-2 pt-2">
           <TimeField
@@ -225,14 +228,14 @@ export function TxnForm({
             }}
           />
           <div>
-            <label htmlFor="merchant" className="label">Merchant / pihak lain</label>
+            <label htmlFor="merchant" className="label">{t("Merchant / pihak lain")}</label>
             <input
               id="merchant" name="merchant" maxLength={120} value={merchant}
-              onChange={(e) => setMerchant(e.target.value)} className="input" placeholder="mis. Indomaret"
+              onChange={(e) => setMerchant(e.target.value)} className="input" placeholder={t("mis. Indomaret")}
             />
           </div>
           <div>
-            <label htmlFor="note" className="label">Catatan</label>
+            <label htmlFor="note" className="label">{t("Catatan")}</label>
             <input
               id="note" name="note" maxLength={300} value={note}
               onChange={(e) => setNote(e.target.value)} className="input"
@@ -243,11 +246,11 @@ export function TxnForm({
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-red-700">
-          {state.error}
+          {t(state.error)}
         </p>
       )}
 
-      <SubmitButton className="btn-primary w-full">{initial?.id ? "Simpan perubahan" : "Simpan"}</SubmitButton>
+      <SubmitButton className="btn-primary w-full">{initial?.id ? t("Simpan perubahan") : t("Simpan")}</SubmitButton>
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import { fmtDate, rupiah } from "./format";
-import { makeT, type Lang } from "./i18n";
+import { categoryName, makeT, type Lang } from "./i18n";
 import { diffDays, type Summary } from "./installments";
 
 export type NotifLevel = "danger" | "warn" | "info";
@@ -60,7 +60,7 @@ export function buildNotifications({ today, pending, installments, budgets, soon
     const over = b.used >= b.limit;
     out.push({
       id: `b-${b.id}`, level: over ? "danger" : "warn", href: "/anggaran",
-      title: over ? t("Anggaran {icon} {name} melebihi batas", { icon: b.icon, name: b.name }) : t("Anggaran {icon} {name} hampir habis", { icon: b.icon, name: b.name }),
+      title: over ? t("Anggaran {icon} {name} melebihi batas", { icon: b.icon, name: categoryName(t, b.name) }) : t("Anggaran {icon} {name} hampir habis", { icon: b.icon, name: categoryName(t, b.name) }),
       detail: t("{pct}% · {used} dari {limit}", { pct: Math.round((b.used / b.limit) * 100), used: rupiah(b.used), limit: rupiah(b.limit) }),
     });
   }

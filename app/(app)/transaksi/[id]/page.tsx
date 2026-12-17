@@ -7,12 +7,17 @@ import { deleteTransaction } from "@/lib/actions";
 import { decryptText } from "@/lib/crypto";
 import { getAccounts, getCategories, getSession } from "@/lib/data";
 import { fmtDateTime, rupiah } from "@/lib/format";
+import { getLang, getT } from "@/lib/i18n/server";
 import { SOURCE_LABEL, type RawMessage, type Transaction } from "@/lib/types";
 
-export const metadata = { title: "Ubah transaksi" };
+export async function generateMetadata() {
+  return { title: (await getT())("Ubah transaksi") };
+}
 
 export default async function UbahTransaksi({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const tr = await getT();
+  const lang = await getLang();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase } = await getSession();
   const [accounts, categories, { data }] = await Promise.all([
@@ -33,27 +38,27 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
     return (
       <div className="max-w-md space-y-4">
         <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
-          <Icon name="chevron" className="size-4 rotate-180" /> Transaksi
+          <Icon name="chevron" className="size-4 rotate-180" /> {tr("Transaksi")}
         </Link>
-        <h1 className="text-xl font-bold">Transfer antar dompet</h1>
-        <section className="card" aria-label="Rincian transfer">
+        <h1 className="text-xl font-bold">{tr("Transfer antar dompet")}</h1>
+        <section className="card" aria-label={tr("Rincian transfer")}>
           <p className="text-3xl font-bold tabular-nums">{rupiah(Number(t.amount))}</p>
           <dl className="mt-3 space-y-2 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-slate-600">Dari</dt><dd className="font-medium">{nameOf("keluar")}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-600">Ke</dt><dd className="font-medium">{nameOf("masuk")}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-600">Waktu</dt><dd className="font-medium">{fmtDateTime(t.occurred_at)}</dd></div>
-            {t.note && <div className="flex justify-between gap-3"><dt className="text-slate-600">Catatan</dt><dd className="text-right font-medium">{t.note}</dd></div>}
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Dari")}</dt><dd className="font-medium">{nameOf("keluar")}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Ke")}</dt><dd className="font-medium">{nameOf("masuk")}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Waktu")}</dt><dd className="font-medium">{fmtDateTime(t.occurred_at, lang)}</dd></div>
+            {t.note && <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Catatan")}</dt><dd className="text-right font-medium">{t.note}</dd></div>}
           </dl>
           <p className="mt-3 text-xs text-slate-600">
-            Transfer hanya memindahkan saldo dan tidak dihitung sebagai pemasukan atau pengeluaran. Untuk mengubahnya, hapus lalu buat transfer baru.
+            {tr("Transfer hanya memindahkan saldo dan tidak dihitung sebagai pemasukan atau pengeluaran. Untuk mengubahnya, hapus lalu buat transfer baru.")}
           </p>
         </section>
         <form action={deleteTransaction} className="card">
           <input type="hidden" name="id" value={t.id} />
           <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
-            <Icon name="trash" className="size-4" /> Hapus transfer
+            <Icon name="trash" className="size-4" /> {tr("Hapus transfer")}
           </SubmitButton>
-          <p className="mt-2 text-center text-xs text-slate-600">Kedua sisi transfer dihapus dan saldo dihitung ulang.</p>
+          <p className="mt-2 text-center text-xs text-slate-600">{tr("Kedua sisi transfer dihapus dan saldo dihitung ulang.")}</p>
         </form>
       </div>
     );
@@ -77,15 +82,15 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
     <div className="max-w-md space-y-4 lg:max-w-6xl">
       <header className="flex items-center justify-between">
         <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
-          <Icon name="chevron" className="size-4 rotate-180" /> Transaksi
+          <Icon name="chevron" className="size-4 rotate-180" /> {tr("Transaksi")}
         </Link>
         <span className="text-xs text-slate-600 lg:hidden">
-          Sumber: <strong>{SOURCE_LABEL[t.source]}</strong>
-          {t.status === "perlu_ditinjau" && " · menunggu persetujuan"}
+          {tr("Sumber:")} <strong>{tr(SOURCE_LABEL[t.source])}</strong>
+          {t.status === "perlu_ditinjau" && ` · ${tr("menunggu persetujuan")}`}
         </span>
       </header>
 
-      <h1 className="text-xl font-bold">{t.status === "perlu_ditinjau" ? "Tinjau & setujui" : "Ubah transaksi"}</h1>
+      <h1 className="text-xl font-bold">{t.status === "perlu_ditinjau" ? tr("Tinjau & setujui") : tr("Ubah transaksi")}</h1>
 
       <div className="stagger grid items-start gap-4 lg:grid-cols-2">
         <div className="card">
@@ -100,35 +105,35 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
         </div>
 
         <div className="space-y-4">
-          <section className="card hidden lg:block" aria-label="Rincian transaksi">
-            <h2 className="mb-3 text-sm font-semibold">Rincian</h2>
+          <section className="card hidden lg:block" aria-label={tr("Rincian transaksi")}>
+            <h2 className="mb-3 text-sm font-semibold">{tr("Rincian")}</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-600">Sumber</dt>
-                <dd className="font-medium">{SOURCE_LABEL[t.source]}</dd>
+                <dt className="text-slate-600">{tr("Sumber")}</dt>
+                <dd className="font-medium">{tr(SOURCE_LABEL[t.source])}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-600">Status</dt>
+                <dt className="text-slate-600">{tr("Status")}</dt>
                 <dd className={`font-medium ${t.status === "perlu_ditinjau" ? "text-amber-800" : ""}`}>
-                  {t.status === "perlu_ditinjau" ? "Menunggu persetujuan" : t.status === "diabaikan" ? "Diabaikan" : "Tercatat"}
+                  {t.status === "perlu_ditinjau" ? tr("Menunggu persetujuan") : t.status === "diabaikan" ? tr("Diabaikan") : tr("Tercatat")}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-600">Dibuat</dt>
-                <dd className="font-medium">{t.created_at ? fmtDateTime(t.created_at) : "—"}</dd>
+                <dt className="text-slate-600">{tr("Dibuat")}</dt>
+                <dd className="font-medium">{t.created_at ? fmtDateTime(t.created_at, lang) : "—"}</dd>
               </div>
             </dl>
           </section>
 
           {raw && (
             <details className="card" open={auto}>
-              <summary className="cursor-pointer select-none text-sm font-semibold">Teks asli dari {raw.sender ?? "pesan yang dibagikan"}</summary>
+              <summary className="cursor-pointer select-none text-sm font-semibold">{tr("Teks asli dari {sender}", { sender: raw.sender ?? tr("pesan yang dibagikan") })}</summary>
               <p className="mt-2 text-xs text-slate-600">
-                Diterima {fmtDateTime(raw.received_at)}
-                {raw.subject ? ` · ${raw.subject}` : ""}. OTP, tautan, dan nomor panjang sudah disamarkan.
+                {tr("Diterima")} {fmtDateTime(raw.received_at, lang)}
+                {raw.subject ? ` · ${raw.subject}` : ""}. {tr("OTP, tautan, dan nomor panjang sudah disamarkan.")}
               </p>
               <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-800">
-                {rawText ?? "(Teks asli sudah dihapus atau tidak bisa dibuka.)"}
+                {rawText ?? tr("(Teks asli sudah dihapus atau tidak bisa dibuka.)")}
               </pre>
             </details>
           )}
@@ -136,9 +141,9 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
           <form action={deleteTransaction} className="card">
             <input type="hidden" name="id" value={t.id} />
             <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
-              <Icon name="trash" className="size-4" /> Hapus transaksi
+              <Icon name="trash" className="size-4" /> {tr("Hapus transaksi")}
             </SubmitButton>
-            <p className="mt-2 text-center text-xs text-slate-600">Saldo akun dihitung ulang otomatis.</p>
+            <p className="mt-2 text-center text-xs text-slate-600">{tr("Saldo akun dihitung ulang otomatis.")}</p>
           </form>
         </div>
       </div>
