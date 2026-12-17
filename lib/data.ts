@@ -13,7 +13,10 @@ export const getSession = cache(async () => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) redirect("/login");
-  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+  // Nama tampilan dari akun Google (kosong untuk akun email biasa).
+  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
+  const rawName = [meta.full_name, meta.name].find((v) => typeof v === "string" && v.trim()) as string | undefined;
+  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "", name: rawName?.trim().slice(0, 60) ?? "" };
   return { supabase, user };
 });
 

@@ -24,7 +24,7 @@ export default async function Pengaturan() {
     <div className="space-y-4">
       <header>
         <h1 className="text-xl font-bold">Pengaturan</h1>
-        <p className="text-sm text-slate-600">Masuk sebagai {user.email}</p>
+        <p className="text-sm text-slate-600">{user.name ? `Masuk sebagai ${user.name}` : "Kamu sudah masuk"}</p>
       </header>
 
       <div className="stagger grid items-start gap-4 lg:grid-cols-2">
