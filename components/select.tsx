@@ -230,6 +230,7 @@ export function Select({
           ) : (
             pos && (
               <div
+                data-select-pop=""
                 className="fixed z-[100] rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
                 style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
               >

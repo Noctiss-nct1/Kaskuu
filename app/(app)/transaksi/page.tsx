@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { Select } from "@/components/select";
+import { TxnFilter } from "@/components/txn-filter";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { getAccounts, getCategories, getSession, one, withKind } from "@/lib/data";
 import { dayKey, fmtDay, startOfLocalDay } from "@/lib/format";
@@ -81,48 +81,15 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
         </a>
       </header>
 
-      <form action="/transaksi" className="space-y-3">
-        <div className="relative">
-          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
-          <input
-            name="q" defaultValue={q} type="search" placeholder="Cari merchant atau catatan"
-            aria-label="Cari transaksi" className="input pl-10"
-          />
-        </div>
-        <details open={!!(akun || kat || dari || sampai)} className="rounded-xl border border-slate-200 bg-white px-3 py-1">
-          <summary className="min-h-10 cursor-pointer select-none py-2 text-sm font-medium text-slate-700">Filter lanjutan</summary>
-          <div className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
-            <div>
-              <label htmlFor="akun" className="label">Akun</label>
-              <Select
-                id="akun" name="akun" defaultValue={akun} title="Akun"
-                options={[{ value: "", label: "Semua akun" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
-              />
-            </div>
-            <div>
-              <label htmlFor="kategori" className="label">Kategori</label>
-              <Select
-                id="kategori" name="kategori" defaultValue={kat} title="Kategori"
-                options={[
-                  { value: "", label: "Semua kategori" },
-                  { value: "none", label: "Belum dikategorikan" },
-                  ...categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.name} (${c.type})` })),
-                ]}
-              />
-            </div>
-            <div>
-              <label htmlFor="dari" className="label">Dari tanggal</label>
-              <input id="dari" name="dari" type="date" defaultValue={dari} className="input" />
-            </div>
-            <div>
-              <label htmlFor="sampai" className="label">Sampai tanggal</label>
-              <input id="sampai" name="sampai" type="date" defaultValue={sampai} className="input" />
-            </div>
-          </div>
-        </details>
-        {tipe && <input type="hidden" name="tipe" value={tipe} />}
-        <button className="btn-primary btn-sm">Terapkan</button>
-      </form>
+      <TxnFilter
+        q={q} tipe={tipe} akun={akun} kat={kat} dari={dari} sampai={sampai}
+        accountOptions={[{ value: "", label: "Semua akun" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+        categoryOptions={[
+          { value: "", label: "Semua kategori" },
+          { value: "none", label: "Belum dikategorikan" },
+          ...categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.name} (${c.type})` })),
+        ]}
+      />
 
       <nav aria-label="Jenis transaksi" className="flex flex-wrap gap-2">
         {[["", "Semua"], ["masuk", "Pemasukan"], ["keluar", "Pengeluaran"], ["transfer", "Transfer"]].map(([v, label]) => (
@@ -145,11 +112,13 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
         </EmptyState>
       ) : (
         <div className="space-y-4">
+          {/* Layar sangat lebar (mis. browser di-zoom out): hari-hari dibagi dua kolom agar baris tidak terlalu panjang. */}
+          <div className="space-y-4 2xl:block 2xl:columns-2 2xl:gap-6 2xl:space-y-0">
           {[...groups.entries()].map(([day, list]) => {
             // Transfer saling meniadakan (satu keluar, satu masuk), jadi tidak ikut dihitung dalam selisih harian.
             const net = list.filter((t) => t.kind !== "transfer").reduce((s, t) => s + (t.type === "masuk" ? 1 : -1) * Number(t.amount), 0);
             return (
-              <section key={day} aria-label={fmtDay(day)}>
+              <section key={day} aria-label={fmtDay(day)} className="2xl:mb-4 2xl:break-inside-avoid">
                 <div className="mb-1 flex items-center justify-between px-2 text-xs font-semibold text-slate-600">
                   <h2>{fmtDay(day)}</h2>
                   <Amount type={net >= 0 ? "masuk" : "keluar"} value={Math.abs(net)} className="text-xs" />
@@ -158,6 +127,7 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
               </section>
             );
           })}
+          </div>
           <p className="text-center text-xs text-slate-600">
             Menampilkan {rows.length}
             {count != null && count > rows.length ? ` dari ${count}` : ""} transaksi
