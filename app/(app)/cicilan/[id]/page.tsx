@@ -91,24 +91,31 @@ export default async function RincianCicilan({ params }: { params: Promise<{ id:
           {s.bills && (
             <section className="card !p-0" aria-label="Jadwal tagihan">
               <h2 className="px-4 pt-4 text-sm font-semibold">Jadwal tagihan</h2>
-              <div className="overflow-x-auto p-2">
-                <table className="w-full min-w-[28rem] text-left text-sm">
+              <div className="overflow-x-auto overscroll-x-contain p-2" tabIndex={0} role="region" aria-label="Jadwal tagihan (geser ke samping bila terpotong)">
+                <table className="w-full min-w-max text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
                   <thead className="text-xs text-slate-600">
-                    <tr><th className="px-2 py-1.5 font-medium">Ke</th><th className="px-2 py-1.5 font-medium">Jatuh tempo</th><th className="px-2 py-1.5 text-right font-medium">Tagihan</th><th className="px-2 py-1.5 text-right font-medium">Sisa</th><th className="px-2 py-1.5 font-medium">Status</th></tr>
+                    <tr className="border-b border-slate-200">
+                      <th className="px-3 py-2 text-center font-medium">Ke</th>
+                      <th className="px-3 py-2 font-medium">Jatuh tempo</th>
+                      <th className="px-3 py-2 text-right font-medium">Tagihan</th>
+                      <th className="px-3 py-2 text-right font-medium">Sisa</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                    </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {s.bills.map((b) => (
                       <tr key={b.n}>
-                        <td className="px-2 py-2 tabular-nums">{b.n}</td>
-                        <td className="px-2 py-2">{fmtDate(b.due)}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{rupiah(b.amount)}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{rupiah(b.remaining)}</td>
-                        <td className="px-2 py-2"><StatusChip status={b.status} /></td>
+                        <td className="px-3 py-2.5 text-center tabular-nums text-slate-600">{b.n}</td>
+                        <td className="px-3 py-2.5">{fmtDate(b.due)}</td>
+                        <td className="px-3 py-2.5 text-right font-medium tabular-nums">{rupiah(b.amount)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">{rupiah(b.remaining)}</td>
+                        <td className="px-3 py-2.5"><StatusChip status={b.status} /></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              <p className="px-4 pb-3 text-xs text-slate-600 sm:hidden">Geser tabel ke samping bila ada yang terpotong.</p>
             </section>
           )}
 
