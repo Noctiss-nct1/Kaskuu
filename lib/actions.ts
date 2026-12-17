@@ -628,6 +628,14 @@ export async function sendTestPush(): Promise<ActionState> {
     url: "/",
     tag: "kaskuu-tes",
   });
-  if (r.sent === 0) return fail(r.failed > 0 ? "Pengiriman gagal. Coba matikan lalu aktifkan lagi." : "Belum ada perangkat yang berlangganan.");
+  if (r.sent === 0) {
+    return fail(
+      r.failed > 0
+        ? `Pengiriman gagal (${r.lastError ?? "tanpa keterangan"}). Kode 401/403 biasanya berarti VAPID_PRIVATE_KEY di server tidak cocok dengan kunci publiknya.`
+        : r.removed > 0
+          ? "Langganan perangkat ini sudah tidak berlaku dan dihapus. Matikan lalu aktifkan notifikasi lagi."
+          : "Belum ada perangkat yang berlangganan.",
+    );
+  }
   return { ok: true, message: `Terkirim ke ${r.sent} perangkat.` };
 }

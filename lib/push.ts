@@ -15,6 +15,8 @@ export interface PushResult {
   sent: number;
   removed: number;
   failed: number;
+  /** Kode dan keterangan singkat dari layanan push untuk kegagalan terakhir (untuk diagnosa). */
+  lastError?: string;
 }
 
 /** Kunci VAPID sudah diisi? (NEXT_PUBLIC_VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY) */
@@ -60,6 +62,8 @@ export async function sendToUser(admin: SupabaseClient, userId: string, payload:
           result.removed++;
         } else {
           result.failed++;
+          const err = e as { statusCode?: number; body?: string; message?: string };
+          result.lastError = `kode ${err.statusCode ?? "?"}: ${String(err.body || err.message || "").replace(/\s+/g, " ").slice(0, 160)}`;
         }
       }
     }),
