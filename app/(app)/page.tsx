@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BudgetBar, TrendChart } from "@/components/charts";
 import { ProviderLogo } from "@/components/provider-logo";
 import { Emblem } from "@/components/emblem";
+import { HomeBanner } from "@/components/home-banner";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { InstallmentCard } from "@/components/installment-card";
@@ -90,8 +91,9 @@ export default async function Dashboard() {
   return (
     <div className="space-y-4">
       <header>
-        <p className="text-xs font-medium text-slate-600">{fmtFullDay(now, lang)}</p>
-        <h1 className="break-words text-xl font-bold text-slate-900">
+        <HomeBanner />
+        <p className="text-xs font-medium text-slate-600 max-md:text-blue-100">{fmtFullDay(now, lang)}</p>
+        <h1 className="truncate text-xl font-bold text-slate-900 max-md:pr-20 max-md:text-white">
           {profile.name ? t("Halo, {name}", { name: profile.name }) : t("Beranda")}
         </h1>
       </header>
@@ -107,7 +109,7 @@ export default async function Dashboard() {
               <Link href="/dompet#tambah" className="btn-primary mt-3">{t("Tambah dompet pertama")}</Link>
             </section>
           ) : (
-            <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm" aria-label={t("Total saldo")}>
+            <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm max-md:ring-1 max-md:ring-white/20" aria-label={t("Total saldo")}>
               <Emblem variant="gold" className="pointer-events-none absolute right-5 top-4 h-[calc(100%-2.75rem)] w-auto" />
               <p className="text-sm font-medium text-blue-100">{t("Total saldo")}</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>

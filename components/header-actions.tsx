@@ -14,9 +14,9 @@ async function Notifications() {
 export function HeaderActions() {
   return (
     <div className="mb-3 flex items-center justify-between gap-2 md:justify-end">
-      <Link href="/" className="flex items-center gap-2 md:hidden" aria-label="Kaskuu">
+      <Link href="/" className="hdr-brand flex items-center gap-2 md:hidden" aria-label="Kaskuu">
         <Image src="/icons/icon-192.png" alt="" width={36} height={36} className="size-9 rounded-xl shadow-sm" />
-        <span className="text-lg font-extrabold tracking-tight text-slate-900">Kaskuu</span>
+        <span className="hdr-brand-text text-lg font-extrabold tracking-tight text-slate-900">Kaskuu</span>
       </Link>
       <div className="flex items-center gap-2">
         <Suspense fallback={<NotifMenu items={[]} loading />}>
