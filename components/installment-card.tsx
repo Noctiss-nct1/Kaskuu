@@ -44,14 +44,19 @@ export async function InstallmentCard({
       </dl>
 
       <div className="space-y-2 border-t border-slate-100 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-slate-600">{t("Per hari ini")}</span>
-          <VerdictBadge verdict={today.verdict} amount={today.amount} className="text-sm" />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-slate-600">{t("Sampai akhir bulan")}</span>
-          <VerdictBadge verdict={endOfMonthResult.verdict} amount={endOfMonthResult.amount} className="text-sm" />
-        </div>
+        {/* Tanpa dompet dana, dana = Rp 0 sehingga "Pas/Kurang" menyesatkan: sembunyikan sampai dompetnya ada. */}
+        {hasFund && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-slate-600">{t("Per hari ini")}</span>
+              <VerdictBadge verdict={today.verdict} amount={today.amount} className="text-sm" />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-slate-600">{t("Sampai akhir bulan")}</span>
+              <VerdictBadge verdict={endOfMonthResult.verdict} amount={endOfMonthResult.amount} className="text-sm" />
+            </div>
+          </>
+        )}
         <p className="text-xs text-slate-600">
           {hasFund
             ? <>{t("Dana cicilan")}: <span className="font-semibold text-slate-900">{rupiah(fundTotal)}</span> {t("(terpisah dari Total saldo)")}</>
