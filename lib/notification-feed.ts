@@ -2,12 +2,14 @@ import "server-only";
 import { cache } from "react";
 import { getInstallments, getPendingCount, getSession, pageAllKind } from "./data";
 import { addMonths, dayKey, monthKey, startOfLocalMonth } from "./format";
+import { getLang } from "./i18n/server";
 import { summarize } from "./installments";
 import { buildNotifications, type Notif } from "./notifications";
 
 /** Notifikasi pengguna yang sedang login. Satu kali hitung per permintaan, dipakai bersama oleh lonceng dan halaman Notifikasi. */
 export const getNotifications = cache(async (): Promise<Notif[]> => {
   const { supabase } = await getSession();
+  const lang = await getLang();
   const now = new Date();
   const today = dayKey(now);
   const ym = monthKey(now);
@@ -31,7 +33,7 @@ export const getNotifications = cache(async (): Promise<Notif[]> => {
   for (const r of spentRows) if (r.category_id) spent.set(r.category_id, (spent.get(r.category_id) ?? 0) + Number(r.amount));
 
   return buildNotifications({
-    today, pending,
+    today, pending, lang,
     installments: inst.installments.filter((i) => !i.archived).map((i) => ({ id: i.id, name: i.name, summary: summarize(i, paidBy.get(i.id) ?? 0, today) })),
     budgets: ((budgetsRes.data ?? []) as unknown as { id: string; category_id: string; monthly_limit: number; categories: { name: string; icon: string } | null }[])
       .map((b) => ({ id: b.id, name: b.categories?.name ?? "Kategori", icon: b.categories?.icon ?? "🏷️", used: spent.get(b.category_id) ?? 0, limit: Number(b.monthly_limit) })),

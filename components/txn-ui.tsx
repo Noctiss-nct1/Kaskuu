@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fmtTime, rupiah } from "@/lib/format";
 import type { Transaction } from "@/lib/types";
 import { Icon } from "./icons";
+import { Tx } from "./tx";
 
 export type TxnRowData = Transaction & {
   accounts: { name: string } | null;
@@ -18,7 +19,7 @@ export function Amount({ type, value, className = "" }: { type: "masuk" | "kelua
       } ${className}`}
     >
       <Icon name={masuk ? "down" : "up"} className="size-3.5" />
-      <span className="sr-only">{masuk ? "Uang masuk" : "Uang keluar"}</span>
+      <span className="sr-only">{masuk ? <Tx>Uang masuk</Tx> : <Tx>Uang keluar</Tx>}</span>
       {masuk ? "+" : "−"}
       {rupiah(value)}
     </span>
@@ -29,14 +30,14 @@ export function AutoBadge({ t }: { t: Pick<Transaction, "source" | "status"> }) 
   if (t.status === "perlu_ditinjau") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-amber-600/40 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-        <Icon name="alert" className="size-3" /> Perlu ditinjau
+        <Icon name="alert" className="size-3" /> <Tx>Perlu ditinjau</Tx>
       </span>
     );
   }
   if (t.source === "manual") return null;
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
-      <Icon name="bolt" className="size-3" /> Otomatis
+      <Icon name="bolt" className="size-3" /> <Tx>Otomatis</Tx>
     </span>
   );
 }
@@ -46,14 +47,14 @@ export function KindBadge({ kind }: { kind?: string }) {
   if (kind !== "transfer" && kind !== "setoran") return null;
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-      {kind === "transfer" ? "Transfer" : "Setoran dana cicilan"}
+      {kind === "transfer" ? <Tx>Transfer</Tx> : <Tx>Setoran dana cicilan</Tx>}
     </span>
   );
 }
 
 export function TxnRow({ t }: { t: TxnRowData }) {
   const transfer = t.kind === "transfer";
-  const title = t.merchant || t.note || t.categories?.name || (transfer ? "Transfer" : t.type === "masuk" ? "Pemasukan" : "Pengeluaran");
+  const title = t.merchant || t.note || t.categories?.name || (transfer ? <Tx>Transfer</Tx> : t.type === "masuk" ? <Tx>Pemasukan</Tx> : <Tx>Pengeluaran</Tx>);
   return (
     <Link
       href={`/transaksi/${t.id}`}
@@ -70,7 +71,7 @@ export function TxnRow({ t }: { t: TxnRowData }) {
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
           <span>{fmtTime(t.occurred_at)}</span>
           <span aria-hidden="true">·</span>
-          <span className="truncate">{transfer ? "Transfer antar dompet" : (t.categories?.name ?? (t.kind === "setoran" ? "Setoran" : "Belum dikategorikan"))}</span>
+          <span className="truncate">{transfer ? <Tx>Transfer antar dompet</Tx> : (t.categories?.name ?? (t.kind === "setoran" ? <Tx>Setoran</Tx> : <Tx>Belum dikategorikan</Tx>))}</span>
           {t.accounts && (
             <>
               <span aria-hidden="true">·</span>

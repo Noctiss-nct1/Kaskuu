@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { Tx } from "./tx";
 import { Select } from "./select";
 import type { DepositPlan, Period, Shortfall, SufficiencyResult } from "@/lib/installment-calc";
 import { fmtDate, monthLabel, rupiah } from "@/lib/format";
 
 const VERDICT = {
-  kurang: { tone: "border-red-600/30 bg-red-50 text-red-700", word: "Kurang", icon: "alert" as const },
-  lebih: { tone: "border-green-600/30 bg-green-50 text-green-800", word: "Lebih", icon: "check" as const },
-  pas: { tone: "border-blue-600/30 bg-blue-50 text-blue-800", word: "Pas", icon: "check" as const },
+  kurang: { tone: "border-red-600/30 bg-red-50 text-red-700", icon: "alert" as const },
+  lebih: { tone: "border-green-600/30 bg-green-50 text-green-800", icon: "check" as const },
+  pas: { tone: "border-blue-600/30 bg-blue-50 text-blue-800", icon: "check" as const },
 };
 
 export function VerdictBadge({ verdict, amount, className = "text-2xl" }: { verdict: Shortfall["verdict"]; amount: number; className?: string }) {
@@ -15,7 +16,7 @@ export function VerdictBadge({ verdict, amount, className = "text-2xl" }: { verd
   return (
     <span className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 font-bold tabular-nums ${v.tone} ${className}`}>
       <Icon name={v.icon} className="size-5" />
-      {verdict === "pas" ? "Pas" : `${v.word} ${rupiah(amount)}`}
+      {verdict === "pas" ? <Tx>Pas</Tx> : <>{verdict === "kurang" ? <Tx>Kurang</Tx> : <Tx>Lebih</Tx>} {rupiah(amount)}</>}
     </span>
   );
 }
@@ -119,11 +120,21 @@ export function InstallmentCalculator({
             {plan.perDay == null ? (
               <p className="mt-1">Tanggalnya sudah tiba, jadi kekurangan <span className="font-semibold">{rupiah(plan.now)}</span> perlu ditutup sekarang.</p>
             ) : (
-              <ul className="mt-1 space-y-0.5">
-                <li>Setor <span className="font-semibold tabular-nums">{rupiah(plan.perDay)}</span> tiap hari, atau</li>
-                <li><span className="font-semibold tabular-nums">{rupiah(plan.perWeek!)}</span> tiap minggu, atau</li>
-                <li><span className="font-semibold tabular-nums">{rupiah(plan.perMonth!)}</span> tiap bulan.</li>
-              </ul>
+              <>
+                <p className="mt-0.5 text-xs text-slate-600">Pilih salah satu cara setor:</p>
+                <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
+                  {[
+                    { label: "Tiap hari", value: plan.perDay },
+                    { label: "Tiap minggu", value: plan.perWeek! },
+                    { label: "Tiap bulan", value: plan.perMonth! },
+                  ].map((o) => (
+                    <li key={o.label} className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
+                      <p className="text-xs text-slate-600">{o.label}</p>
+                      <p className="font-semibold tabular-nums">{rupiah(o.value)}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             <p className="mt-1 text-xs text-slate-600">Setoran pertama dilakukan hari ini lalu berulang; dibulatkan ke atas.</p>
           </div>

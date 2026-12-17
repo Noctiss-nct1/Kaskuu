@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/actions";
+import { useT } from "./lang-provider";
 
 export function SubmitButton({
   children,
@@ -14,9 +15,10 @@ export function SubmitButton({
   pendingText?: string;
 }) {
   const { pending } = useFormStatus();
+  const t = useT();
   return (
     <button type="submit" disabled={pending} className={className}>
-      {pending ? pendingText : children}
+      {pending ? t(pendingText) : children}
     </button>
   );
 }
@@ -32,18 +34,19 @@ export function ActionForm({
   className?: string;
 }) {
   const [state, formAction] = useActionState(action, {} as ActionState);
+  const t = useT();
 
   return (
     <form action={formAction} className={className}>
       {children}
       {state.error && (
         <p role="alert" className="mt-2 text-sm font-medium text-red-700">
-          {state.error}
+          {t(state.error)}
         </p>
       )}
       {state.ok && state.message && (
         <p role="status" className="mt-2 text-sm font-medium text-green-700">
-          {state.message}
+          {t(state.message)}
         </p>
       )}
     </form>

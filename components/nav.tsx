@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { T } from "@/lib/i18n";
 import { Icon, type IconName } from "./icons";
+import { useT } from "./lang-provider";
 
 type Item = {
   href: string;
@@ -15,25 +17,25 @@ type Item = {
   also?: string[];
 };
 
-const ITEMS: Item[] = [
-  { href: "/", label: "Beranda", icon: "home", mobile: true },
-  { href: "/transaksi", label: "Transaksi", icon: "list", mobile: true },
-  { href: "/tinjau", label: "Tinjau", icon: "inbox", mobile: true },
-  { href: "/laporan", label: "Laporan", icon: "chart", mobile: true },
-  { href: "/dompet", label: "Dompet", icon: "wallet", mobile: false },
-  { href: "/cicilan", label: "Cicilan", icon: "card", mobile: false },
-  { href: "/anggaran", label: "Anggaran", icon: "target", mobile: false },
-  { href: "/pengaturan", label: "Pengaturan", icon: "gear", mobile: false, also: ["/sumber"] },
+const items = (t: T): Item[] => [
+  { href: "/", label: t("Beranda"), icon: "home", mobile: true },
+  { href: "/transaksi", label: t("Transaksi"), icon: "list", mobile: true },
+  { href: "/tinjau", label: t("Tinjau"), icon: "inbox", mobile: true },
+  { href: "/laporan", label: t("Laporan"), icon: "chart", mobile: true },
+  { href: "/dompet", label: t("Dompet"), icon: "wallet", mobile: false },
+  { href: "/cicilan", label: t("Cicilan"), icon: "card", mobile: false },
+  { href: "/anggaran", label: t("Anggaran"), icon: "target", mobile: false },
+  { href: "/pengaturan", label: t("Pengaturan"), icon: "gear", mobile: false, also: ["/sumber"] },
 ];
 
 /** Di ponsel, menu yang tidak muat di bilah bawah dikumpulkan di "Lainnya". */
-const MORE: Item = {
+const more = (t: T): Item => ({
   href: "/lainnya",
-  label: "Lainnya",
+  label: t("Lainnya"),
   icon: "more",
   mobile: true,
   also: ["/dompet", "/cicilan", "/anggaran", "/pengaturan", "/sumber"],
-};
+});
 
 const matches = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -47,23 +49,25 @@ export function Nav({
   onToggle?: () => void;
 }) {
   const path = usePathname();
+  const t = useT();
+  const ITEMS = items(t);
   const active = (i: Item) => matches(path, i.href) || (i.also ?? []).some((h) => matches(path, h));
 
   const badge = (href: string) =>
     href === "/tinjau" && pending > 0 ? (
       <span className="absolute -right-2 -top-1.5 min-w-5 rounded-full bg-amber-600 px-1 text-center text-[11px] font-bold leading-5 text-white">
         {pending > 99 ? "99+" : pending}
-        <span className="sr-only"> perlu ditinjau</span>
+        <span className="sr-only"> {t("perlu ditinjau")}</span>
       </span>
     ) : null;
 
-  const mobileItems = [...ITEMS.filter((i) => i.mobile), MORE];
+  const mobileItems = [...ITEMS.filter((i) => i.mobile), more(t)];
 
   return (
     <>
       {/* Ponsel: bilah bawah */}
       <nav
-        aria-label="Menu utama"
+        aria-label={t("Menu utama")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-blue-900 bg-blue-800 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="mx-auto grid max-w-md grid-cols-5">
@@ -100,7 +104,7 @@ export function Nav({
         }`}
       >
         <div className={`mb-6 flex ${collapsed ? "flex-col items-center gap-2" : "items-center justify-between gap-2 pl-1"}`}>
-          <Link href="/" aria-label="Kaskuu, ke Beranda" className="flex min-w-0 items-center gap-2 text-lg font-extrabold text-blue-900">
+          <Link href="/" aria-label={t("Kaskuu, ke Beranda")} className="flex min-w-0 items-center gap-2 text-lg font-extrabold text-blue-900">
             <Image src="/logo-mark.png" alt="" width={44} height={31} priority className="h-9 w-auto shrink-0" />
             {!collapsed && "Kaskuu"}
           </Link>
@@ -108,16 +112,16 @@ export function Nav({
             <button
               type="button"
               onClick={onToggle}
-              aria-label={collapsed ? "Buka sidebar" : "Tutup sidebar"}
+              aria-label={collapsed ? t("Buka sidebar") : t("Tutup sidebar")}
               aria-expanded={!collapsed}
-              title={collapsed ? "Buka sidebar" : "Tutup sidebar"}
+              title={collapsed ? t("Buka sidebar") : t("Tutup sidebar")}
               className="grid size-10 shrink-0 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
               <Icon name="panel" />
             </button>
           )}
         </div>
-        <nav aria-label="Menu utama">
+        <nav aria-label={t("Menu utama")}>
           <ul className="space-y-1">
             {ITEMS.map((i) => (
               <li key={i.href}>

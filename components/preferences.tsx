@@ -1,16 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
+import { LANG_COOKIE, type Lang } from "@/lib/i18n";
 import { Icon, type IconName } from "./icons";
+import { useLang, useT } from "./lang-provider";
 
 type Theme = "terang" | "gelap" | "sistem";
 const KEY = "kaskuu-tampilan";
 const EVENT = "kaskuu-tampilan-berubah";
 
-const THEMES: { value: Theme; label: string; icon: IconName }[] = [
-  { value: "terang", label: "Terang", icon: "sun" },
-  { value: "gelap", label: "Gelap", icon: "moon" },
-  { value: "sistem", label: "Ikut HP", icon: "monitor" },
+const THEMES: { value: Theme; icon: IconName }[] = [
+  { value: "terang", icon: "sun" },
+  { value: "gelap", icon: "moon" },
+  { value: "sistem", icon: "monitor" },
 ];
 
 function read(): Theme {
@@ -37,17 +40,19 @@ function apply(t: Theme) {
   document.documentElement.classList.toggle("dark", dark);
 }
 
-const optionClass = (on: boolean, off = false) =>
+const optionClass = (on: boolean) =>
   `relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-semibold transition ${
-    off
-      ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500"
-      : on
-        ? "border-blue-600 bg-blue-50 text-blue-800 ring-2 ring-blue-600/30"
-        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+    on
+      ? "border-blue-600 bg-blue-50 text-blue-800 ring-2 ring-blue-600/30"
+      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
   }`;
 
 /** Kartu Preferensi di Pengaturan: tampilan (terang/gelap) dan bahasa. */
 export function Preferences() {
+  const t = useT();
+  const lang = useLang();
+  const router = useRouter();
+  const themeLabel: Record<Theme, string> = { terang: t("Terang"), gelap: t("Gelap"), sistem: t("Ikut HP") };
   const theme = useSyncExternalStore<Theme | "ssr">(subscribe, read, () => "ssr");
 
   // Saat memilih "Ikut HP", tema harus ikut berubah bila pengaturan gelap/terang HP diganti.
@@ -59,45 +64,51 @@ export function Preferences() {
     return () => mq.removeEventListener("change", on);
   }, [theme]);
 
-  function choose(t: Theme) {
+  function choose(next: Theme) {
     try {
-      localStorage.setItem(KEY, t);
+      localStorage.setItem(KEY, next);
     } catch {
       /* penyimpanan dinonaktifkan: pilihan tetap berlaku sampai halaman ditutup */
     }
-    apply(t);
+    apply(next);
     window.dispatchEvent(new Event(EVENT));
+  }
+
+  /** Simpan bahasa di cookie (dibaca server) lalu muat ulang halaman agar semua teks berganti. */
+  function chooseLang(next: Lang) {
+    if (next === lang) return;
+    document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    router.refresh();
   }
 
   return (
     <div className="space-y-4">
       <div>
-        <p className="mb-2 text-xs font-medium text-slate-600" id="pref-tampilan">Tampilan</p>
+        <p className="mb-2 text-xs font-medium text-slate-600" id="pref-tampilan">{t("Tampilan")}</p>
         <div role="radiogroup" aria-labelledby="pref-tampilan" className="grid grid-cols-3 gap-2">
-          {THEMES.map((t) => (
+          {THEMES.map((o) => (
             <button
-              key={t.value} type="button" role="radio" aria-checked={theme === t.value}
-              onClick={() => choose(t.value)} className={optionClass(theme === t.value)}
+              key={o.value} type="button" role="radio" aria-checked={theme === o.value}
+              onClick={() => choose(o.value)} className={optionClass(theme === o.value)}
             >
-              <Icon name={t.icon} className="size-5" />
-              {t.label}
+              <Icon name={o.icon} className="size-5" />
+              {themeLabel[o.value]}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-slate-600">Pilihan ini berlaku di perangkat yang sedang kamu pakai.</p>
+        <p className="mt-2 text-xs text-slate-600">{t("Pilihan ini berlaku di perangkat yang sedang kamu pakai.")}</p>
       </div>
 
       <div>
-        <p className="mb-2 text-xs font-medium text-slate-600" id="pref-bahasa">Bahasa</p>
+        <p className="mb-2 text-xs font-medium text-slate-600" id="pref-bahasa">{t("Bahasa")}</p>
         <div role="radiogroup" aria-labelledby="pref-bahasa" className="grid grid-cols-2 gap-2">
-          <button type="button" role="radio" aria-checked="true" className={optionClass(true)}>
+          <button type="button" role="radio" aria-checked={lang === "id"} onClick={() => chooseLang("id")} className={optionClass(lang === "id")}>
             <Icon name="globe" className="size-5" />
             Bahasa Indonesia
           </button>
-          <button type="button" role="radio" aria-checked="false" aria-disabled="true" disabled className={optionClass(false, true)}>
+          <button type="button" role="radio" aria-checked={lang === "en"} onClick={() => chooseLang("en")} className={optionClass(lang === "en")}>
             <Icon name="globe" className="size-5" />
             English
-            <span className="absolute right-2 top-2 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold leading-4 text-slate-600">Segera</span>
           </button>
         </div>
       </div>

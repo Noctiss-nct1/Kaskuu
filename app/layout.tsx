@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { LangProvider } from "@/components/lang-provider";
+import { getLang } from "@/lib/i18n/server";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
@@ -21,14 +23,15 @@ export const viewport: Viewport = {
 
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("kaskuu-tampilan")||"sistem";var d=t==="gelap"||(t==="sistem"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}})()`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="id" className={`${inter.variable} h-full`} suppressHydrationWarning>
+    <html lang={lang} className={`${inter.variable} h-full`} suppressHydrationWarning>
       <head>
         {/* Terapkan pilihan tampilan (terang/gelap/ikut HP) sebelum halaman digambar, supaya tidak berkedip. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full"><LangProvider lang={lang}>{children}</LangProvider></body>
     </html>
   );
 }

@@ -1,4 +1,5 @@
 import { rupiah, rupiahCompact } from "@/lib/format";
+import { getT } from "@/lib/i18n/server";
 
 // Grafik SVG sederhana tanpa pustaka: dirender di server, tanpa JavaScript di browser.
 // Setiap grafik punya teks alternatif; makna warna selalu didukung label/angka di sekitarnya.
@@ -8,7 +9,8 @@ export const CATEGORY_COLORS = [
 ];
 
 /** Tren saldo (garis + area), nilai per hari berurutan. */
-export function TrendChart({ values, labels }: { values: number[]; labels: string[] }) {
+export async function TrendChart({ values, labels }: { values: number[]; labels: string[] }) {
+  const t = await getT();
   const W = 320, H = 120, PX = 4, PY = 10;
   if (values.length < 2) return null;
   const min = Math.min(...values), max = Math.max(...values);
@@ -26,7 +28,7 @@ export function TrendChart({ values, labels }: { values: number[]; labels: strin
         preserveAspectRatio="none"
         className="h-32 w-full md:h-44"
         role="img"
-        aria-label={`Tren saldo ${values.length} hari: dari ${rupiah(first)} menjadi ${rupiah(last)}. Terendah ${rupiah(min)}, tertinggi ${rupiah(max)}.`}
+        aria-label={t("Tren saldo {n} hari: dari {from} menjadi {to}. Terendah {min}, tertinggi {max}.", { n: values.length, from: rupiah(first), to: rupiah(last), min: rupiah(min), max: rupiah(max) })}
       >
         <path d={area} fill="#BFDBFE" opacity="0.5" className="anim-fade" />
         <polyline points={pts.join(" ")} className="anim-reveal" fill="none" stroke="#234aa5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
@@ -46,7 +48,8 @@ export interface Slice {
 }
 
 /** Donat pengeluaran per kategori. Rincian angka ada di daftar legenda di sebelahnya. */
-export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: string }) {
+export async function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: string }) {
+  const t = await getT();
   const total = slices.reduce((s, x) => s + x.value, 0);
   const R = 52, C = 2 * Math.PI * R;
   const arcs = slices.reduce<{ len: number; start: number }[]>((acc, s) => {
@@ -59,9 +62,10 @@ export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: s
       viewBox="0 0 140 140"
       className="anim-pop size-36 shrink-0"
       role="img"
-      aria-label={`Pengeluaran per kategori, total ${rupiah(total)}: ${slices
-        .map((s) => `${s.label} ${Math.round((s.value / total) * 100)}%`)
-        .join(", ")}`}
+      aria-label={t("Pengeluaran per kategori, total {total}: {list}", {
+        total: rupiah(total),
+        list: slices.map((s) => `${s.label} ${Math.round((s.value / total) * 100)}%`).join(", "),
+      })}
     >
       <circle cx="70" cy="70" r={R} fill="none" stroke="#EFF6FF" strokeWidth="22" />
       {slices.map((s, i) => {
@@ -92,7 +96,8 @@ export interface MonthBar {
 }
 
 /** Batang bulanan: pemasukan (hijau) dan pengeluaran (merah) berdampingan. Dibuat dari HTML agar teks tidak ikut membesar. */
-export function MonthlyBars({ data }: { data: MonthBar[] }) {
+export async function MonthlyBars({ data }: { data: MonthBar[] }) {
+  const t = await getT();
   const max = Math.max(1, ...data.flatMap((d) => [d.masuk, d.keluar]));
   const h = (v: number) => (v > 0 ? `max(${(v / max) * 100}%, 3px)` : "0");
 
@@ -100,21 +105,21 @@ export function MonthlyBars({ data }: { data: MonthBar[] }) {
     <figure>
       <div
         role="img"
-        aria-label={`Pemasukan dan pengeluaran per bulan: ${data
-          .map((d) => `${d.label} masuk ${rupiah(d.masuk)}, keluar ${rupiah(d.keluar)}`)
-          .join("; ")}`}
+        aria-label={t("Pemasukan dan pengeluaran per bulan: {list}", {
+          list: data.map((d) => t("{label} masuk {in}, keluar {out}", { label: d.label, in: rupiah(d.masuk), out: rupiah(d.keluar) })).join("; "),
+        })}
         className="border-b border-blue-200"
       >
         <div className="flex h-36 items-end gap-2 sm:gap-4">
           {data.map((d, i) => (
             <div key={d.label} className="flex h-full flex-1 items-end justify-center gap-1">
               <div
-                title={`${d.label} · masuk ${rupiah(d.masuk)}`}
+                title={t("{label} · masuk {v}", { label: d.label, v: rupiah(d.masuk) })}
                 className="anim-grow-y w-full max-w-6 rounded-t-md bg-green-600"
                 style={{ height: h(d.masuk), animationDelay: `${i * 60}ms` }}
               />
               <div
-                title={`${d.label} · keluar ${rupiah(d.keluar)}`}
+                title={t("{label} · keluar {v}", { label: d.label, v: rupiah(d.keluar) })}
                 className="anim-grow-y w-full max-w-6 rounded-t-md bg-red-600"
                 style={{ height: h(d.keluar), animationDelay: `${i * 60 + 30}ms` }}
               />
@@ -128,15 +133,16 @@ export function MonthlyBars({ data }: { data: MonthBar[] }) {
         ))}
       </div>
       <figcaption className="mt-2 flex gap-4 text-xs text-slate-600">
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-sm bg-green-600" /> Pemasukan</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-sm bg-red-600" /> Pengeluaran</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-sm bg-green-600" /> {t("Pemasukan")}</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-sm bg-red-600" /> {t("Pengeluaran")}</span>
       </figcaption>
     </figure>
   );
 }
 
 /** Bilah progres anggaran: biru → amber di 80% → merah di 100%. Persentase selalu ditulis juga. */
-export function BudgetBar({ used, limit }: { used: number; limit: number }) {
+export async function BudgetBar({ used, limit }: { used: number; limit: number }) {
+  const t = await getT();
   const pct = limit > 0 ? (used / limit) * 100 : 0;
   const color = pct >= 100 ? "bg-red-600" : pct >= 80 ? "bg-amber-600" : "bg-blue-600";
   return (
@@ -145,7 +151,7 @@ export function BudgetBar({ used, limit }: { used: number; limit: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.min(100, Math.round(pct))}
-      aria-label={`Terpakai ${Math.round(pct)} persen`}
+      aria-label={t("Terpakai {pct} persen", { pct: Math.round(pct) })}
       className="h-2.5 overflow-hidden rounded-full bg-blue-50"
     >
       <div className={`anim-grow-x h-full rounded-full ${color}`} style={{ width: `${Math.min(100, pct)}%` }} />

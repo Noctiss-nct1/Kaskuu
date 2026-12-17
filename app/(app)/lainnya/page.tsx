@@ -1,23 +1,28 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
+import type { T } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Lainnya" };
+export async function generateMetadata() {
+  return { title: (await getT())("Lainnya") };
+}
 
-const LINKS: { href: string; label: string; note: string; icon: IconName }[] = [
-  { href: "/dompet", label: "Dompet", note: "Rekening bank, e-wallet, dan tunai beserta saldonya", icon: "wallet" },
-  { href: "/cicilan", label: "Cicilan", note: "Tagihan cicilan dan pinjaman beserta jatuh tempo dan pembayarannya", icon: "card" },
-  { href: "/anggaran", label: "Anggaran", note: "Batas pengeluaran per kategori tiap bulan", icon: "target" },
-  { href: "/pengaturan", label: "Pengaturan", note: "Kategori, aturan, otomatisasi, ekspor, dan keluar", icon: "gear" },
+const links = (t: T): { href: string; label: string; note: string; icon: IconName }[] => [
+  { href: "/dompet", label: t("Dompet"), note: t("Rekening bank, e-wallet, dan tunai beserta saldonya"), icon: "wallet" },
+  { href: "/cicilan", label: t("Cicilan"), note: t("Tagihan cicilan dan pinjaman beserta jatuh tempo dan pembayarannya"), icon: "card" },
+  { href: "/anggaran", label: t("Anggaran"), note: t("Batas pengeluaran per kategori tiap bulan"), icon: "target" },
+  { href: "/pengaturan", label: t("Pengaturan"), note: t("Kategori, aturan, otomatisasi, ekspor, dan keluar"), icon: "gear" },
 ];
 
-export default function Lainnya() {
+export default async function Lainnya() {
+  const t = await getT();
   return (
     <div className="stagger space-y-4">
       <header>
-        <h1 className="text-xl font-bold">Lainnya</h1>
+        <h1 className="text-xl font-bold">{t("Lainnya")}</h1>
       </header>
       <ul className="space-y-2">
-        {LINKS.map((l) => (
+        {links(t).map((l) => (
           <li key={l.href}>
             <Link href={l.href} prefetch className="card flex min-h-16 items-center gap-3 hover:bg-blue-50/50">
               <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-600"><Icon name={l.icon} /></span>

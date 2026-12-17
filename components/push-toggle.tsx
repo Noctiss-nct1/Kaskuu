@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/lib/actions";
+import { useT } from "./lang-provider";
 
 type Env = "ssr" | "unsupported" | "ios-install" | "ok";
 
@@ -39,6 +40,7 @@ function validKey(k: string): Uint8Array<ArrayBuffer> | null {
 
 /** Tombol aktif/nonaktif notifikasi push di Pengaturan. */
 export function PushToggle() {
+  const t = useT();
   const env = useSyncExternalStore<Env>(noopSubscribe, readEnv, () => "ssr");
   const [sub, setSub] = useState<PushSubscription | null>(null);
   const [checked, setChecked] = useState(false);
@@ -78,7 +80,7 @@ export function PushToggle() {
       if (!key) {
         setMsg({
           ok: false,
-          text: `Kunci publik di server tidak valid (terbaca ${PUBLIC_KEY.length} karakter, diawali "${PUBLIC_KEY.charAt(0)}"; seharusnya 87 karakter diawali "B"). Periksa NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel: tanpa tanda kutip atau spasi, lalu Redeploy.`,
+          text: t('Kunci publik di server tidak valid (terbaca {n} karakter, diawali "{c}"; seharusnya 87 karakter diawali "B"). Periksa NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel: tanpa tanda kutip atau spasi, lalu Redeploy.', { n: PUBLIC_KEY.length, c: PUBLIC_KEY.charAt(0) }),
         });
         return;
       }
@@ -88,13 +90,13 @@ export function PushToggle() {
       const r = await savePushSubscription({ endpoint: j.endpoint ?? "", p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" });
       if (!r.ok) {
         await s.unsubscribe();
-        setMsg({ ok: false, text: r.error ?? "Gagal mengaktifkan." });
+        setMsg({ ok: false, text: r.error ? t(r.error) : t("Gagal mengaktifkan.") });
       } else {
         setSub(s);
-        setMsg({ ok: true, text: "Notifikasi aktif di perangkat ini." });
+        setMsg({ ok: true, text: t("Notifikasi aktif di perangkat ini.") });
       }
     } catch (e) {
-      setMsg({ ok: false, text: "Gagal mengaktifkan: " + (e instanceof Error ? e.message : "kesalahan tak dikenal") });
+      setMsg({ ok: false, text: t("Gagal mengaktifkan:") + " " + (e instanceof Error ? e.message : t("kesalahan tak dikenal")) });
     } finally {
       setBusy(false);
     }
@@ -109,7 +111,7 @@ export function PushToggle() {
       await sub.unsubscribe();
       await removePushSubscription(endpoint);
       setSub(null);
-      setMsg({ ok: true, text: "Notifikasi dimatikan di perangkat ini." });
+      setMsg({ ok: true, text: t("Notifikasi dimatikan di perangkat ini.") });
     } finally {
       setBusy(false);
     }
@@ -120,13 +122,13 @@ export function PushToggle() {
     setMsg(null);
     try {
       const reg = await navigator.serviceWorker.ready;
-      await reg.showNotification("Kaskuu (uji lokal)", { body: "Kalau ini muncul, notifikasi di perangkatmu berfungsi.", icon: "/icons/icon-192.png" });
+      await reg.showNotification(t("Kaskuu (uji lokal)"), { body: t("Kalau ini muncul, notifikasi di perangkatmu berfungsi."), icon: "/icons/icon-192.png" });
       setMsg({
         ok: true,
-        text: `Perintah tampil sudah dikirim ke browser (izin: ${Notification.permission}). Kalau tidak ada yang muncul, masalahnya di pengaturan notifikasi Windows/HP atau browser, bukan di Kaskuu.`,
+        text: t("Perintah tampil sudah dikirim ke browser (izin: {perm}). Kalau tidak ada yang muncul, masalahnya di pengaturan notifikasi Windows/HP atau browser, bukan di Kaskuu.", { perm: Notification.permission }),
       });
     } catch (e) {
-      setMsg({ ok: false, text: "Gagal menampilkan: " + (e instanceof Error ? e.message : "kesalahan tak dikenal") });
+      setMsg({ ok: false, text: t("Gagal menampilkan:") + " " + (e instanceof Error ? e.message : t("kesalahan tak dikenal")) });
     }
   }
 
@@ -135,9 +137,9 @@ export function PushToggle() {
     setMsg(null);
     try {
       const r = await sendTestPush();
-      setMsg({ ok: !!r.ok, text: r.ok ? (r.message ?? "Terkirim.") : (r.error ?? "Gagal mengirim.") });
+      setMsg({ ok: !!r.ok, text: r.ok ? t(r.message ?? "Terkirim.") : t(r.error ?? "Gagal mengirim.") });
     } catch {
-      setMsg({ ok: false, text: "Server tidak bisa dihubungi atau berhenti karena galat. Periksa kunci VAPID di Vercel (tanpa kutip/spasi), Redeploy, lalu coba lagi." });
+      setMsg({ ok: false, text: t("Server tidak bisa dihubungi atau berhenti karena galat. Periksa kunci VAPID di Vercel (tanpa kutip/spasi), Redeploy, lalu coba lagi.") });
     } finally {
       setBusy(false);
     }
@@ -145,38 +147,38 @@ export function PushToggle() {
 
   let body: React.ReactNode;
   if (env === "ssr") {
-    body = <p className="text-xs text-slate-600">Memeriksa dukungan perangkat…</p>;
+    body = <p className="text-xs text-slate-600">{t("Memeriksa dukungan perangkat…")}</p>;
   } else if (!PUBLIC_KEY) {
-    body = <p className="text-xs text-slate-600">Notifikasi push belum diaktifkan di server (kunci VAPID belum diisi).</p>;
+    body = <p className="text-xs text-slate-600">{t("Notifikasi push belum diaktifkan di server (kunci VAPID belum diisi).")}</p>;
   } else if (env === "ios-install") {
     body = (
       <p className="text-xs text-slate-600">
-        Di iPhone/iPad, pasang Kaskuu dulu ke layar utama: ketuk tombol Bagikan di Safari → <b>Tambah ke Layar Utama</b>, lalu buka Kaskuu dari ikon itu dan aktifkan notifikasi di sini.
+        {t("Di iPhone/iPad, pasang Kaskuu dulu ke layar utama: ketuk tombol Bagikan di Safari → Tambah ke Layar Utama, lalu buka Kaskuu dari ikon itu dan aktifkan notifikasi di sini.")}
       </p>
     );
   } else if (env === "unsupported") {
-    body = <p className="text-xs text-slate-600">Browser ini belum mendukung notifikasi push. Coba Chrome, Edge, Firefox, atau Safari versi terbaru.</p>;
+    body = <p className="text-xs text-slate-600">{t("Browser ini belum mendukung notifikasi push. Coba Chrome, Edge, Firefox, atau Safari versi terbaru.")}</p>;
   } else if (denied) {
     body = (
       <p role="alert" className="text-xs font-medium text-red-700">
-        Izin notifikasi ditolak. Buka pengaturan situs di browser (ikon gembok di samping alamat) lalu izinkan Notifikasi, kemudian coba lagi.
+        {t("Izin notifikasi ditolak. Buka pengaturan situs di browser (ikon gembok di samping alamat) lalu izinkan Notifikasi, kemudian coba lagi.")}
       </p>
     );
   } else if (!checked) {
-    body = <p className="text-xs text-slate-600">Memeriksa status…</p>;
+    body = <p className="text-xs text-slate-600">{t("Memeriksa status…")}</p>;
   } else if (sub) {
     body = (
       <div className="flex flex-wrap items-center gap-2">
-        <span className="chip">Aktif di perangkat ini</span>
-        <button type="button" onClick={test} disabled={busy} className="btn-soft btn-sm">Kirim contoh</button>
-        <button type="button" onClick={testLocal} disabled={busy} className="btn-soft btn-sm">Tes tampilan</button>
-        <button type="button" onClick={disable} disabled={busy} className="btn-ghost btn-sm">Matikan</button>
+        <span className="chip">{t("Aktif di perangkat ini")}</span>
+        <button type="button" onClick={test} disabled={busy} className="btn-soft btn-sm">{t("Kirim contoh")}</button>
+        <button type="button" onClick={testLocal} disabled={busy} className="btn-soft btn-sm">{t("Tes tampilan")}</button>
+        <button type="button" onClick={disable} disabled={busy} className="btn-ghost btn-sm">{t("Matikan")}</button>
       </div>
     );
   } else {
     body = (
       <button type="button" onClick={enable} disabled={busy} className="btn-primary">
-        {busy ? "Mengaktifkan…" : "Aktifkan notifikasi"}
+        {busy ? t("Mengaktifkan…") : t("Aktifkan notifikasi")}
       </button>
     );
   }

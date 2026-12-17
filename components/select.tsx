@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
+import { useT } from "./lang-provider";
 
 export interface SelectOption {
   value: string;
@@ -36,8 +37,10 @@ type Pos = { left: number; width: number; top?: number; bottom?: number; maxH: n
  * mendukung keyboard (panah, Enter, Esc, ketik huruf), dan tampil sebagai lembar dari bawah di layar sempit.
  */
 export function Select({
-  id, name, options, value, defaultValue = "", onChange, placeholder = "Pilih…", required, disabled, title, className = "", searchAbove = 8,
+  id, name, options, value, defaultValue = "", onChange, placeholder, required, disabled, title, className = "", searchAbove = 8,
 }: Props) {
+  const tr = useT();
+  const ph = placeholder ?? tr("Pilih…");
   const auto = useId();
   const uid = id ?? auto;
   const [inner, setInner] = useState(defaultValue);
@@ -163,7 +166,7 @@ export function Select({
   };
 
   const list = (
-    <ul role="listbox" id={`${uid}-list`} aria-label={title ?? placeholder} className="overflow-auto" style={!sheet && pos ? { maxHeight: pos.maxH - (searchable ? 56 : 0) } : { maxHeight: "50vh" }}>
+    <ul role="listbox" id={`${uid}-list`} aria-label={title ?? ph} className="overflow-auto" style={!sheet && pos ? { maxHeight: pos.maxH - (searchable ? 56 : 0) } : { maxHeight: "50vh" }}>
       {shown.map((o, i) => (
         <li
           key={o.value || `__${i}`} id={`${uid}-opt-${i}`} role="option" aria-selected={o.value === current}
@@ -177,7 +180,7 @@ export function Select({
           {o.value === current && <Icon name="check" className="size-4 shrink-0" />}
         </li>
       ))}
-      {shown.length === 0 && <li className="px-3 py-4 text-sm text-slate-600">Tidak ada yang cocok.</li>}
+      {shown.length === 0 && <li className="px-3 py-4 text-sm text-slate-600">{tr("Tidak ada yang cocok.")}</li>}
     </ul>
   );
 
@@ -187,7 +190,7 @@ export function Select({
         <div className="relative mb-1 p-1">
           <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
-            ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Cari…" aria-label="Cari pilihan"
+            ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder={tr("Cari…")} aria-label={tr("Cari pilihan")}
             aria-controls={`${uid}-list`} aria-activedescendant={shown.length ? `${uid}-opt-${active}` : undefined}
             className="input min-h-10 pl-9"
           />
@@ -212,7 +215,7 @@ export function Select({
           onClick={() => (open ? close() : openMenu())} onKeyDown={onTriggerKey}
           className={`input flex items-center justify-between gap-2 text-left disabled:opacity-60 ${className}`}
         >
-          <span className={`min-w-0 flex-1 truncate ${selected ? "" : "text-slate-500"}`}>{selected?.label ?? placeholder}</span>
+          <span className={`min-w-0 flex-1 truncate ${selected ? "" : "text-slate-500"}`}>{selected?.label ?? ph}</span>
           <Icon name="chevron" className={`size-4 shrink-0 text-slate-500 transition ${open ? "-rotate-90" : "rotate-90"}`} />
         </button>
       </div>
@@ -221,9 +224,9 @@ export function Select({
         createPortal(
           sheet ? (
             <div className="fixed inset-0 z-[100] flex items-end bg-slate-900/40" role="presentation">
-              <div data-select-sheet="" className="w-full rounded-t-2xl bg-white p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl" role="dialog" aria-modal="true" aria-label={title ?? placeholder}>
+              <div data-select-sheet="" className="w-full rounded-t-2xl bg-white p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl" role="dialog" aria-modal="true" aria-label={title ?? ph}>
                 <div className="mx-auto mb-1 mt-1 h-1 w-10 rounded-full bg-slate-300" aria-hidden="true" />
-                <p className="px-3 pb-1 pt-1 text-sm font-semibold">{title ?? placeholder}</p>
+                <p className="px-3 pb-1 pt-1 text-sm font-semibold">{title ?? ph}</p>
                 {body}
               </div>
             </div>

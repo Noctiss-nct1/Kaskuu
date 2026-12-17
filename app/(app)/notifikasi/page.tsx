@@ -1,30 +1,35 @@
 import Link from "next/link";
 import { getNotifications } from "@/lib/notification-feed";
+import type { T } from "@/lib/i18n";
 import type { NotifLevel } from "@/lib/notifications";
 import { Icon } from "@/components/icons";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Notifikasi" };
+export async function generateMetadata() {
+  return { title: (await getT())("Notifikasi") };
+}
 
 const DOT: Record<NotifLevel, string> = { danger: "bg-red-600", warn: "bg-amber-600", info: "bg-blue-600" };
-const GROUPS: { level: NotifLevel; label: string }[] = [
-  { level: "danger", label: "Penting" },
-  { level: "warn", label: "Perhatian" },
-  { level: "info", label: "Info" },
+const groups = (t: T): { level: NotifLevel; label: string }[] => [
+  { level: "danger", label: t("Penting") },
+  { level: "warn", label: t("Perhatian") },
+  { level: "info", label: t("Info") },
 ];
 
 export default async function Notifikasi() {
+  const t = await getT();
   const items = await getNotifications();
 
   return (
     <div className="stagger space-y-4">
       <header>
-        <h1 className="text-xl font-bold">Notifikasi</h1>
+        <h1 className="text-xl font-bold">{t("Notifikasi")}</h1>
         <p className="text-sm text-slate-600">
-          {items.length === 0 ? "Tidak ada yang perlu diperhatikan sekarang." : `${items.length} hal perlu perhatianmu, urut dari yang paling mendesak.`}
+          {items.length === 0 ? t("Tidak ada yang perlu diperhatikan sekarang.") : t("{n} hal perlu perhatianmu, urut dari yang paling mendesak.", { n: items.length })}
         </p>
       </header>
 
-      {GROUPS.map(({ level, label }) => {
+      {groups(t).map(({ level, label }) => {
         const list = items.filter((n) => n.level === level);
         if (list.length === 0) return null;
         return (

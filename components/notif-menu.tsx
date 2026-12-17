@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Notif, NotifLevel } from "@/lib/notifications";
 import { Icon } from "./icons";
+import { useT } from "./lang-provider";
 
 const DOT: Record<NotifLevel, string> = {
   danger: "bg-red-600",
@@ -12,10 +13,11 @@ const DOT: Record<NotifLevel, string> = {
 };
 /** Jumlah baris di panel lonceng; sisanya ada di halaman Notifikasi. */
 const PREVIEW = 5;
-const LEVEL_WORD: Record<NotifLevel, string> = { danger: "Penting", warn: "Perhatian", info: "Info" };
 
 /** Tombol lonceng dengan daftar notifikasi. Ditutup dengan klik di luar atau tombol Esc. */
 export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?: boolean }) {
+  const t = useT();
+  const LEVEL_WORD: Record<NotifLevel, string> = { danger: t("Penting"), warn: t("Perhatian"), info: t("Info") };
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -34,7 +36,7 @@ export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?
     <div ref={box} className="relative">
       <button
         type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true"
-        aria-label={loading ? "Notifikasi" : items.length ? `Notifikasi, ${items.length} baru` : "Notifikasi, tidak ada yang baru"}
+        aria-label={loading ? t("Notifikasi") : items.length ? t("Notifikasi, {n} baru", { n: items.length }) : t("Notifikasi, tidak ada yang baru")}
         className="relative grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-blue-800 shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
       >
         <Icon name="bell" className="size-5" />
@@ -46,10 +48,10 @@ export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?
       </button>
 
       {open && (
-        <div role="region" aria-label="Notifikasi" className="fixed inset-x-3 top-[4.75rem] z-30 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[22rem]">
-          <p className="px-2 pb-1 pt-1.5 text-sm font-semibold">Notifikasi</p>
+        <div role="region" aria-label={t("Notifikasi")} className="fixed inset-x-3 top-[4.75rem] z-30 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[22rem]">
+          <p className="px-2 pb-1 pt-1.5 text-sm font-semibold">{t("Notifikasi")}</p>
           {items.length === 0 ? (
-            <p className="px-2 py-5 text-center text-sm text-slate-600">Tidak ada yang perlu diperhatikan sekarang.</p>
+            <p className="px-2 py-5 text-center text-sm text-slate-600">{t("Tidak ada yang perlu diperhatikan sekarang.")}</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {items.slice(0, PREVIEW).map((n) => (
@@ -68,7 +70,7 @@ export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?
           {items.length > 0 && (
             <div className="mt-1 border-t border-slate-100 pt-1">
               <Link href="/notifikasi" onClick={() => setOpen(false)} className="block rounded-xl px-2 py-2.5 text-center text-sm font-semibold text-blue-700 hover:bg-blue-50">
-                Lihat semua{items.length > PREVIEW ? ` (${items.length})` : ""}
+                {t("Lihat semua")}{items.length > PREVIEW ? ` (${items.length})` : ""}
               </Link>
             </div>
           )}
