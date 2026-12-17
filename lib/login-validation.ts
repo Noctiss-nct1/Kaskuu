@@ -1,4 +1,4 @@
-export type LoginFieldErrors = { email?: string; pin?: string; pin2?: string };
+export type LoginFieldErrors = { name?: string; email?: string; pin?: string; pin2?: string };
 
 /** Pemeriksaan ringan di browser sebelum dikirim ke Supabase. Pemeriksaan sebenarnya tetap di server. */
 export function validateLogin(email: string, pin: string): LoginFieldErrors {
@@ -31,9 +31,13 @@ export function describeAuthError(err: { message?: string; code?: string; status
   return { message: "Masuk gagal. Coba lagi sebentar lagi.", fields: [], resetCaptcha: true };
 }
 
-/** Pemeriksaan form Daftar: sama seperti masuk, ditambah PIN harus diulang dengan sama. */
-export function validateSignup(email: string, pin: string, pin2: string): LoginFieldErrors {
+/** Pemeriksaan form Daftar: sama seperti masuk, ditambah nama dan PIN yang harus diulang dengan sama. */
+export function validateSignup(email: string, pin: string, pin2: string, name = ""): LoginFieldErrors {
   const errors = validateLogin(email, pin);
+  const n = name.trim();
+  if (!n) errors.name = "Isi nama Anda.";
+  else if (n.length < 2) errors.name = "Nama minimal 2 huruf.";
+  else if (n.length > 60) errors.name = "Nama maksimal 60 karakter.";
   if (!pin2) errors.pin2 = "Ulangi PIN Anda.";
   else if (!errors.pin && pin2 !== pin) errors.pin2 = "PIN tidak sama.";
   return errors;

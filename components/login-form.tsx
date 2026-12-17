@@ -74,6 +74,7 @@ function PinField({
 
 export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: string; googleEnabled: boolean; turnstileSiteKey: string }) {
   const [mode, setMode] = useState<Mode>("masuk");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
@@ -85,6 +86,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaDown, setCaptchaDown] = useState(false);
   const [captchaReset, setCaptchaReset] = useState(0);
+  const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const pinRef = useRef<HTMLInputElement>(null);
   const pin2Ref = useRef<HTMLInputElement>(null);
@@ -115,10 +117,10 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
     if (busy) return;
     setFormError(null);
 
-    const errors = signup ? validateSignup(email, pin, pin2) : validateLogin(email, pin);
+    const errors = signup ? validateSignup(email, pin, pin2, name) : validateLogin(email, pin);
     setFieldErrors(errors);
-    if (errors.email || errors.pin || errors.pin2) {
-      (errors.email ? emailRef : errors.pin ? pinRef : pin2Ref).current?.focus();
+    if (errors.name || errors.email || errors.pin || errors.pin2) {
+      (errors.name ? nameRef : errors.email ? emailRef : errors.pin ? pinRef : pin2Ref).current?.focus();
       return;
     }
     if (needsCaptcha && !captcha) {
@@ -138,6 +140,8 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
           // `via=email` membuat callback tahu ini tautan konfirmasi (untuk pesan galat yang tepat).
           emailRedirectTo: `${location.origin}/auth/callback?via=email&next=${encodeURIComponent(next)}`,
           captchaToken,
+          // Nama tampilan akun (tersimpan di data pengguna Supabase; tampil di Pengaturan).
+          data: { full_name: name.trim().replace(/\s+/g, " ") },
         },
       });
       const f = error ? describeSignUpError(error) : null;
@@ -234,6 +238,27 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
       </div>
 
       <form id="form-auth" role="tabpanel" aria-labelledby={`tab-${mode}`} onSubmit={submit} noValidate className="space-y-3">
+        {signup && (
+          <div>
+            <label htmlFor="name" className="label">Nama</label>
+            <input
+              ref={nameRef}
+              id="name"
+              type="text"
+              autoComplete="name"
+              maxLength={60}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                clear("name");
+              }}
+              aria-invalid={fieldErrors.name ? true : undefined}
+              aria-describedby={fieldErrors.name ? "name-error" : undefined}
+              className={`input ${INVALID}`}
+            />
+            {fieldErrors.name && <p id="name-error" className="mt-1 text-xs font-medium text-red-700">{fieldErrors.name}</p>}
+          </div>
+        )}
         <div>
           <label htmlFor="email" className="label">Email</label>
           <input

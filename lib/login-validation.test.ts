@@ -42,7 +42,7 @@ describe("describeAuthError", () => {
 
 describe("validateSignup", () => {
   it("menerima data yang benar", () => {
-    expect(validateSignup("a@b.co", "123456", "123456")).toEqual({});
+    expect(validateSignup("a@b.co", "123456", "123456", "Budi")).toEqual({});
   });
   it("PIN yang diulang harus sama", () => {
     expect(validateSignup("a@b.co", "123456", "123457").pin2).toBe("PIN tidak sama.");
@@ -69,5 +69,18 @@ describe("describeSignUpError", () => {
   });
   it("galat tak dikenal memakai kata 'Pendaftaran', bukan 'Masuk'", () => {
     expect(describeSignUpError({ status: 500, message: "boom" }).message).toMatch(/^Pendaftaran gagal/);
+  });
+});
+
+describe("validateSignup: nama", () => {
+  it("nama wajib diisi dan minimal 2 huruf", () => {
+    expect(validateSignup("a@b.co", "123456", "123456", "").name).toMatch(/Isi nama/);
+    expect(validateSignup("a@b.co", "123456", "123456", " A ").name).toMatch(/minimal 2/);
+  });
+  it("nama terlalu panjang ditolak", () => {
+    expect(validateSignup("a@b.co", "123456", "123456", "x".repeat(61)).name).toMatch(/maksimal 60/);
+  });
+  it("nama yang wajar lolos", () => {
+    expect(validateSignup("a@b.co", "123456", "123456", " Zacky Ahmad ")).toEqual({});
   });
 });
