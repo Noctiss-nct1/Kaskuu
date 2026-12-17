@@ -622,12 +622,18 @@ export async function removePushSubscription(endpoint: string): Promise<ActionSt
 export async function sendTestPush(): Promise<ActionState> {
   const { user } = await getSession();
   if (!pushConfigured()) return fail("Kunci notifikasi (VAPID) belum diisi di server.");
-  const r = await sendToUser(createAdminClient(), user.id, {
-    title: "Kaskuu",
-    body: "Notifikasi berhasil. Pengingat cicilan dan anggaran akan dikirim seperti ini.",
-    url: "/",
-    tag: "kaskuu-tes",
-  });
+  let r;
+  try {
+    r = await sendToUser(createAdminClient(), user.id, {
+      title: "Kaskuu",
+      body: "Notifikasi berhasil. Pengingat cicilan dan anggaran akan dikirim seperti ini.",
+      url: "/",
+      tag: "kaskuu-tes",
+    });
+  } catch (e) {
+    // Paling sering: format kunci VAPID salah (terpotong, ada tanda kutip/spasi).
+    return fail(`Server gagal menyiapkan pengiriman: ${e instanceof Error ? e.message : "kesalahan tak dikenal"}. Periksa VAPID_PRIVATE_KEY dan NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel (tanpa kutip/spasi), lalu Redeploy.`);
+  }
   if (r.sent === 0) {
     return fail(
       r.failed > 0

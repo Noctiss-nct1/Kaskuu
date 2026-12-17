@@ -136,6 +136,8 @@ export function PushToggle() {
     try {
       const r = await sendTestPush();
       setMsg({ ok: !!r.ok, text: r.ok ? (r.message ?? "Terkirim.") : (r.error ?? "Gagal mengirim.") });
+    } catch {
+      setMsg({ ok: false, text: "Server tidak bisa dihubungi atau berhenti karena galat. Periksa kunci VAPID di Vercel (tanpa kutip/spasi), Redeploy, lalu coba lagi." });
     } finally {
       setBusy(false);
     }
