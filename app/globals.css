@@ -287,3 +287,11 @@ main:has(.home-banner) .hdr-brand-text { color: #fff; }
 html.dark .hdr-mark-light, main:has(.home-banner) .hdr-mark-light { display: block; }
 html.dark .hdr-mark-navy, main:has(.home-banner) .hdr-mark-navy { display: none; }
 @media (min-width: 768px) { main:has(.home-banner) .hdr-brand-text { color: inherit; } }
+
+/* Lapisan gelap + blur di belakang pop-up, supaya fokus ke pop-up. Warnanya tetap gelap di mode terang maupun gelap
+   (bg-slate-900 berubah jadi terang di mode gelap, sehingga tidak dipakai di sini). */
+.scrim {
+  background-color: rgba(6, 12, 28, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}

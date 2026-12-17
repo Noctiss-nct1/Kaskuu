@@ -223,7 +223,7 @@ export function Select({
       {open && typeof document !== "undefined" &&
         createPortal(
           sheet ? (
-            <div className="fixed inset-0 z-[100] flex items-end bg-slate-900/40" role="presentation">
+            <div className="fixed inset-0 z-[100] flex items-end scrim" role="presentation">
               <div data-select-sheet="" className="w-full rounded-t-2xl bg-white p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl" role="dialog" aria-modal="true" aria-label={title ?? ph}>
                 <div className="mx-auto mb-1 mt-1 h-1 w-10 rounded-full bg-slate-300" aria-hidden="true" />
                 <p className="px-3 pb-1 pt-1 text-sm font-semibold">{title ?? ph}</p>

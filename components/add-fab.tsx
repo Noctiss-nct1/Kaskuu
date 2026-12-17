@@ -56,7 +56,7 @@ export function AddFab({
 
       {open && (
         <div
-          className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 md:items-center ${closing ? "sheet-overlay-out" : "sheet-overlay-in"}`}
+          className={`fixed inset-0 z-50 flex items-end justify-center scrim md:items-center ${closing ? "sheet-overlay-out" : "sheet-overlay-in"}`}
           onClick={close}
         >
           <div

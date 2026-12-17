@@ -45,7 +45,7 @@ export function LogoutButton({ variant = "round" }: { variant?: "round" | "wide"
 
       {open && typeof document !== "undefined" &&
         createPortal(
-          <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-900/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="fixed inset-0 z-[100] scrim grid place-items-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
             <div role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-desc" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
               <span className="mb-3 grid size-12 place-items-center rounded-full bg-blue-50 text-blue-800"><Icon name="logout" className="size-6" /></span>
               <h2 id="logout-title" className="text-lg font-bold">{t("Keluar dari Kaskuu?")}</h2>
