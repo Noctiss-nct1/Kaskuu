@@ -94,6 +94,17 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
             />
           )}
 
+          {rows.length > 0 && (
+            <Link href="/cicilan/simulasi" className="card flex min-h-14 items-center gap-3 hover:bg-blue-50/50">
+              <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-600"><Icon name="target" /></span>
+              <span className="flex-1">
+                <span className="block text-sm font-semibold">Alokasi &amp; simulasi lunas</span>
+                <span className="block text-xs text-slate-600">Bagi dana harian, mingguan, atau bulanan ke cicilan fleksibel dan lihat kapan lunas</span>
+              </span>
+              <Icon name="chevron" className="size-4 text-slate-400" />
+            </Link>
+          )}
+
           {rows.length === 0 ? (
             <EmptyState title="Belum ada cicilan">
               Tambahkan cicilan lewat formulir di sebelah kanan (atau di bawah di ponsel).

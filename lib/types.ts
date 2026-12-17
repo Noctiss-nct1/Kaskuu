@@ -105,6 +105,8 @@ export interface Installment {
   note: string | null;
   archived: boolean;
   created_at: string;
+  /** Alokasi per periode untuk simulasi pelunasan. Kosong bila kolomnya belum ada di database. */
+  allocation?: number;
 }
 
 export interface InstallmentPayment {

@@ -128,6 +128,7 @@ export const getInstallments = cache(async () => {
   }
   const installments = (inst.data ?? []).map((r) => ({
     ...r,
+    allocation: Number((r as { allocation?: number }).allocation ?? 0),
     monthly_amount: num(r.monthly_amount),
     due_day: num(r.due_day),
     tenor: num(r.tenor),
@@ -136,4 +137,25 @@ export const getInstallments = cache(async () => {
   })) as Installment[];
   const payments = (pay.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) as InstallmentPayment[];
   return { ready: true as const, installments, payments, providers: (prov.data ?? []) as CustomProvider[] };
+});
+
+export interface AllocSettings {
+  period: "hari" | "minggu" | "bulan";
+  total: number;
+  redistribute: "off" | "kecil" | "besar";
+  /** false bila kolomnya belum ada di database (SQL Tahap 5 belum dijalankan). */
+  ready: boolean;
+}
+
+/** Pengaturan dana yang disisihkan untuk melunasi cicilan fleksibel. */
+export const getAllocSettings = cache(async (): Promise<AllocSettings> => {
+  const { supabase, user } = await getSession();
+  const { data, error } = await supabase.from("profiles").select("alloc_period,alloc_total,alloc_redistribute").eq("id", user.id).maybeSingle();
+  if (error || !data) return { period: "hari", total: 0, redistribute: "off", ready: false };
+  return {
+    period: data.alloc_period as AllocSettings["period"],
+    total: Number(data.alloc_total),
+    redistribute: data.alloc_redistribute as AllocSettings["redistribute"],
+    ready: true,
+  };
 });

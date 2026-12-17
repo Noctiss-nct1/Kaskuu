@@ -195,6 +195,12 @@ create table if not exists public.installment_payments (
 );
 create index if not exists installment_payments_inst_idx on public.installment_payments (installment_id, paid_at);
 
+-- Alokasi & simulasi pelunasan (Tahap 5): alokasi per cicilan, dan pengaturan dana yang disisihkan.
+alter table public.installments add column if not exists allocation bigint not null default 0 check (allocation >= 0);
+alter table public.profiles add column if not exists alloc_period text not null default 'hari' check (alloc_period in ('hari', 'minggu', 'bulan'));
+alter table public.profiles add column if not exists alloc_total bigint not null default 0 check (alloc_total >= 0);
+alter table public.profiles add column if not exists alloc_redistribute text not null default 'off' check (alloc_redistribute in ('off', 'kecil', 'besar'));
+
 -- ───────────────────────── View ─────────────────────────
 
 -- Saldo berjalan per akun = saldo awal + masuk − keluar (hanya transaksi berstatus tercatat)

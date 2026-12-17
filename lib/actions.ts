@@ -7,6 +7,7 @@ import { encryptText } from "./crypto";
 import { getSession } from "./data";
 import { dayKey, fromLocalInput } from "./format";
 import { parseInstallment, parseRupiah, summarize, type InstallmentRow } from "./installments";
+import { checkAllocation } from "./installment-plan";
 import { PROVIDER_BY_KEY, isSafeLogoData } from "./providers";
 import { checkTransfer, isMissingKind } from "./wallets";
 import { ingestMessage } from "./ingest";
@@ -548,4 +549,40 @@ export async function deletePayment(fd: FormData): Promise<void> {
   await supabase.from("installment_payments").delete().eq("id", id);
   if (p?.txn_created && p.transaction_id) await supabase.from("transactions").delete().eq("id", p.transaction_id);
   refresh();
+}
+
+/** Simpan dana yang disisihkan per periode, mode pengalihan, dan alokasi tiap cicilan fleksibel. */
+export async function saveAllocation(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, user } = await getSession();
+  const period = str(fd, "period");
+  const redistribute = str(fd, "redistribute");
+  if (!["hari", "minggu", "bulan"].includes(period)) return fail("Pilih periode: hari, minggu, atau bulan.");
+  if (!["off", "kecil", "besar"].includes(redistribute)) return fail("Pilihan pengalihan tidak valid.");
+  const total = parseRupiah(str(fd, "total"), true);
+  if (total === null) return fail("Dana yang disisihkan tidak valid.");
+
+  const allocations: { id: string; amount: number }[] = [];
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("alloc_") || typeof v !== "string") continue;
+    const id = k.slice(6);
+    if (!isUuid(id)) continue;
+    const amount = v.trim() === "" ? 0 : parseRupiah(v, true);
+    if (amount === null) return fail("Alokasi harus berupa angka rupiah.");
+    allocations.push({ id, amount });
+  }
+  const check = checkAllocation(total, allocations.map((a) => a.amount));
+  if (!check.ok) return fail(check.error);
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ alloc_period: period, alloc_total: total, alloc_redistribute: redistribute })
+    .eq("id", user.id);
+  if (error) return fail(/column|schema cache/i.test(error.message) ? "Fitur ini butuh pembaruan database (SQL Tahap 5) yang belum dijalankan." : error.message);
+
+  for (const a of allocations) {
+    const { error: e } = await supabase.from("installments").update({ allocation: a.amount }).eq("id", a.id);
+    if (e) return fail("Gagal menyimpan alokasi: " + e.message);
+  }
+  refresh();
+  return { ok: true, message: "Alokasi disimpan." };
 }
