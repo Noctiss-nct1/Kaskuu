@@ -209,3 +209,18 @@ html.dark .border-red-200 { border-color: #5a2a30; }
 html.dark pre.bg-slate-900 { background-color: #060d1c; color: #e2e8f0; }
 html.dark .skeleton { background: #1d2c4f; }
 html.dark svg [stroke="#EFF6FF"] { stroke: #1b2e5c; }
+
+/* Intro logo saat aplikasi dibuka (sekali per sesi; atributnya dipasang skrip di <head> sebelum halaman digambar). */
+.intro { display: none; }
+html[data-intro="1"] .intro {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  background: #eef3fd; /* sama dengan warna layar pembuka Android */
+  animation: intro-out 0.45s ease-in 1.25s forwards;
+}
+html[data-intro="1"] .intro img {
+  width: 11rem; height: auto;
+  animation: intro-logo 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes intro-logo { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { html[data-intro="1"] .intro { display: none; } }
