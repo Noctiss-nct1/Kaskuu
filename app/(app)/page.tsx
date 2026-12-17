@@ -93,7 +93,7 @@ export default async function Dashboard() {
       <header>
         <HomeBanner />
         <p className="text-xs font-medium text-slate-600 max-md:text-blue-100">{fmtFullDay(now, lang)}</p>
-        <h1 className="truncate text-xl font-bold text-slate-900 max-md:pr-20 max-md:text-white">
+        <h1 className="truncate text-xl font-bold text-slate-900 max-md:text-white">
           {profile.name ? t("Halo, {name}", { name: profile.name }) : t("Beranda")}
         </h1>
       </header>
