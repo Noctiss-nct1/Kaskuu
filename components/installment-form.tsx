@@ -7,6 +7,7 @@ import type { AccountWithBalance, CustomProvider, Installment } from "@/lib/type
 import { ActionForm, SubmitButton } from "./action-form";
 import { MoneyInput } from "./money-input";
 import { ProviderPicker } from "./provider-picker";
+import { Select } from "./select";
 
 /** Formulir tambah/ubah cicilan. Bulanan: nominal tetap + tanggal jatuh tempo + tenor. Fleksibel: total sisa utang, bayar kapan saja. */
 export function InstallmentForm({
@@ -109,10 +110,10 @@ export function InstallmentForm({
 
       <div>
         <label className="label" htmlFor={`ac-${k}`}>Dompet pembayar</label>
-        <select id={`ac-${k}`} name="account_id" defaultValue={defaultAccount} className="input">
-          <option value="">Pilih saat membayar</option>
-          {live.map((a) => <option key={a.id} value={a.id}>{a.name}{a.is_fund ? " (dana cicilan)" : ""}</option>)}
-        </select>
+        <Select
+          id={`ac-${k}`} name="account_id" defaultValue={defaultAccount} title="Dompet pembayar"
+          options={[{ value: "", label: "Pilih saat membayar" }, ...live.map((a) => ({ value: a.id, label: `${a.name}${a.is_fund ? " (dana cicilan)" : ""}` }))]}
+        />
       </div>
 
       <div>

@@ -5,6 +5,7 @@ import { payInstallment, type ActionState } from "@/lib/actions";
 import { fmtDate, rupiah, toLocalInput } from "@/lib/format";
 import type { AccountWithBalance } from "@/lib/types";
 import { ActionForm, SubmitButton } from "./action-form";
+import { Select } from "./select";
 
 export interface LinkableTxn {
   id: string;
@@ -75,9 +76,10 @@ export function PayForm({
       {mode === "dana" && (
         <div>
           <label htmlFor="pay-acc" className="label">Bayar dari dompet</label>
-          <select id="pay-acc" name="account_id" value={account} onChange={(e) => setAccount(e.target.value)} className="input">
-            {live.map((a) => <option key={a.id} value={a.id}>{a.name}{a.is_fund ? " (dana cicilan)" : ""} · {rupiah(a.balance)}</option>)}
-          </select>
+          <Select
+            id="pay-acc" name="account_id" value={account} onChange={setAccount} title="Bayar dari dompet"
+            options={live.map((a) => ({ value: a.id, label: `${a.name}${a.is_fund ? " (dana cicilan)" : ""}`, hint: rupiah(a.balance) }))}
+          />
           {wallet && amount > wallet.balance && (
             <p className="mt-1 text-xs text-amber-800">Melebihi saldo {wallet.name} ({rupiah(wallet.balance)}); saldonya akan minus. Isi dulu lewat transfer bila perlu.</p>
           )}
@@ -91,10 +93,10 @@ export function PayForm({
           {linkable.length === 0 ? (
             <p className="text-sm text-slate-600">Tidak ada pengeluaran terbaru yang belum ditautkan.</p>
           ) : (
-            <select id="pay-txn" name="txn_id" required className="input" defaultValue="">
-              <option value="" disabled>Pilih transaksi…</option>
-              {linkable.map((t) => <option key={t.id} value={t.id}>{fmtDate(t.occurred_at)} · {t.label} · {rupiah(t.amount)}</option>)}
-            </select>
+            <Select
+              id="pay-txn" name="txn_id" required placeholder="Pilih transaksi…" title="Transaksi pengeluaran"
+              options={linkable.map((t) => ({ value: t.id, label: `${t.label} · ${rupiah(t.amount)}`, hint: fmtDate(t.occurred_at) }))}
+            />
           )}
           <p className="mt-1 text-xs text-slate-600">Jumlah dan tanggal mengikuti transaksi itu. Tidak membuat pengeluaran baru.</p>
         </div>

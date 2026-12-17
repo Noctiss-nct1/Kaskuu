@@ -4,7 +4,9 @@ import { ProviderLogo } from "@/components/provider-logo";
 import { Emblem } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
-import { getAccounts, getPendingCount, getSession, pageAll, pageAllKind } from "@/lib/data";
+import { InstallmentCard } from "@/components/installment-card";
+import { getAccounts, getInstallments, getPendingCount, getSession, pageAll, pageAllKind } from "@/lib/data";
+import { endOfMonth, nearestDue, shortfall, toCalcItems } from "@/lib/installment-calc";
 import { splitWallets } from "@/lib/wallets";
 import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfLocalDay, startOfLocalMonth } from "@/lib/format";
 
@@ -18,8 +20,9 @@ export default async function Dashboard() {
   const todayKey = dayKey(now);
   const trendStart = startOfLocalDay(dayKey(new Date(now.getTime() - 29 * 86_400_000)));
 
-  const [accounts, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
+  const [accounts, installmentData, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
     getAccounts(),
+    getInstallments(),
     getPendingCount(),
     // Transfer antar dompet dan setoran dana cicilan bukan pemasukan/pengeluaran.
     pageAllKind<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b, real) => {
@@ -40,6 +43,12 @@ export default async function Dashboard() {
   // Total saldo tidak menghitung dompet "dana cicilan"; dana itu ditampilkan terpisah.
   const { live, regular, funds, total, fundTotal } = splitWallets(accounts);
   const regularIds = new Set(regular.map((a) => a.id));
+
+  // Ringkasan cicilan (hanya bila sudah ada cicilan).
+  const calcItems = toCalcItems(installmentData.installments, installmentData.payments);
+  const showCicilan = installmentData.ready && calcItems.length > 0;
+  const cicilanToday = shortfall(calcItems, fundTotal, todayKey);
+  const cicilanMonth = shortfall(calcItems, fundTotal, endOfMonth(todayKey));
   const masuk = monthRows.filter((t) => t.type === "masuk").reduce((s, t) => s + Number(t.amount), 0);
   const keluar = monthRows.filter((t) => t.type === "keluar").reduce((s, t) => s + Number(t.amount), 0);
 
@@ -129,6 +138,13 @@ export default async function Dashboard() {
               <p className="mt-1"><Amount type="keluar" value={keluar} className="text-base" /></p>
             </section>
           </div>
+
+          {showCicilan && (
+            <InstallmentCard
+              nearest={nearestDue(calcItems)} monthRemaining={cicilanMonth.obligation}
+              today={cicilanToday} endOfMonthResult={cicilanMonth} fundTotal={fundTotal} hasFund={funds.length > 0}
+            />
+          )}
 
           {alerts.length > 0 && (
             <section className="card space-y-3" aria-label="Anggaran hampir habis">

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
-import { deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveRule, signOut } from "@/lib/actions";
+import { LogoutButton } from "@/components/logout-button";
+import { Select } from "@/components/select";
+import { deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveRule } from "@/lib/actions";
 import { getCategories, getSession } from "@/lib/data";
 import { dayKey, monthKey, startOfLocalMonth } from "@/lib/format";
 
@@ -64,7 +66,7 @@ export default async function Pengaturan() {
           </div>
           <div>
             <label className="label" htmlFor="nc-type">Tipe</label>
-            <select id="nc-type" name="type" className="input"><option value="keluar">Keluar</option><option value="masuk">Masuk</option></select>
+            <Select id="nc-type" name="type" defaultValue="keluar" title="Tipe kategori" options={[{ value: "keluar", label: "Keluar" }, { value: "masuk", label: "Masuk" }]} />
           </div>
           <SubmitButton className="btn-primary">Tambah</SubmitButton>
         </ActionForm>
@@ -104,10 +106,10 @@ export default async function Pengaturan() {
           </div>
           <div>
             <label className="label" htmlFor="r-cat">Kategori</label>
-            <select id="r-cat" name="category_id" required defaultValue="" className="input">
-              <option value="" disabled>Pilih…</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name} ({c.type})</option>)}
-            </select>
+            <Select
+              id="r-cat" name="category_id" required placeholder="Pilih…" title="Kategori"
+              options={categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.name} (${c.type})` }))}
+            />
           </div>
           <SubmitButton className="btn-primary">Tambah</SubmitButton>
         </ActionForm>
@@ -166,9 +168,7 @@ export default async function Pengaturan() {
         </details>
       </section>
 
-      <form action={signOut}>
-        <SubmitButton className="btn-ghost w-full" pendingText="Keluar…">Keluar</SubmitButton>
-      </form>
+      <LogoutButton variant="wide" />
       </div>
       </div>
     </div>

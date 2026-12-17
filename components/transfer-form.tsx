@@ -5,6 +5,7 @@ import { saveTransfer, type ActionState } from "@/lib/actions";
 import { rupiah, toLocalInput } from "@/lib/format";
 import type { AccountWithBalance } from "@/lib/types";
 import { ActionForm, SubmitButton } from "./action-form";
+import { Select } from "./select";
 
 const MAX_DIGITS = 13;
 
@@ -35,15 +36,17 @@ export function TransferForm({ accounts }: { accounts: AccountWithBalance[] }) {
       <input type="hidden" name="amount" value={digits} />
       <div>
         <label htmlFor="tf-from" className="label">Dari dompet</label>
-        <select id="tf-from" name="from_id" value={from} onChange={(e) => setFrom(e.target.value)} className="input">
-          {live.map((a) => <option key={a.id} value={a.id}>{a.name} · {rupiah(a.balance)}</option>)}
-        </select>
+        <Select
+          id="tf-from" name="from_id" value={from} onChange={setFrom} title="Dari dompet"
+          options={live.map((a) => ({ value: a.id, label: a.name, hint: rupiah(a.balance) }))}
+        />
       </div>
       <div>
         <label htmlFor="tf-to" className="label">Ke dompet</label>
-        <select id="tf-to" name="to_id" value={toId} onChange={(e) => setTo(e.target.value)} className="input">
-          {live.filter((a) => a.id !== from).map((a) => <option key={a.id} value={a.id}>{a.name}{a.is_fund ? " (dana cicilan)" : ""}</option>)}
-        </select>
+        <Select
+          id="tf-to" name="to_id" value={toId} onChange={setTo} title="Ke dompet"
+          options={live.filter((a) => a.id !== from).map((a) => ({ value: a.id, label: `${a.name}${a.is_fund ? " (dana cicilan)" : ""}` }))}
+        />
       </div>
       <div>
         <label htmlFor="tf-amount" className="label">Jumlah (Rp)</label>

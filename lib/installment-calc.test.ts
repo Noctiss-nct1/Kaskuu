@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import {
+  addMonthsToDate, depositDate, depositsBy, endOfMonth, fundSufficientDate, nearestDue, obligationLines, shortfall,
+  suggestDeposits, type CalcInstallment,
+} from "./installment-calc";
+import type { InstallmentRow } from "./installments";
+
+const monthly = (over: Partial<InstallmentRow> = {}): InstallmentRow => ({
+  type: "bulanan", monthly_amount: 500_000, due_day: 25, start_date: "2026-12-01", tenor: 1, late_fee: 0,
+  total_debt: null, borrowed_on: null, due_on: null, ...over,
+});
+const flex = (over: Partial<InstallmentRow> = {}): InstallmentRow => ({
+  type: "fleksibel", monthly_amount: null, due_day: null, start_date: null, tenor: null, late_fee: 0,
+  total_debt: 1_000_000, borrowed_on: null, due_on: null, ...over,
+});
+const ci = (id: string, row: InstallmentRow, paid = 0): CalcInstallment => ({ id, name: id, row, paid });
+
+describe("shortfall: contoh dari spesifikasi", () => {
+  const items = [ci("a", monthly())];
+  it("tagihan 500.000 tanggal 25, dana 150.000, per 25 Des 2026 → Kurang 350.000", () => {
+    const r = shortfall(items, 150_000, "2026-12-25");
+    expect(r.obligation).toBe(500_000);
+    expect(r.verdict).toBe("kurang");
+    expect(r.amount).toBe(350_000);
+  });
+  it("setelah setor 400.000 → Lebih 50.000", () => {
+    const r = shortfall(items, 550_000, "2026-12-25");
+    expect(r.verdict).toBe("lebih");
+    expect(r.amount).toBe(50_000);
+  });
+  it("dana tepat sama → Pas", () => {
+    expect(shortfall(items, 500_000, "2026-12-25").verdict).toBe("pas");
+  });
+  it("sebelum jatuh tempo belum ada kewajiban", () => {
+    const r = shortfall(items, 150_000, "2026-12-24");
+    expect(r.obligation).toBe(0);
+    expect(r.verdict).toBe("lebih");
+  });
+});
+
+describe("kewajiban per tanggal", () => {
+  it("bulanan: hanya tagihan yang jatuh tempo sampai tanggal itu, dengan sisa setelah pembayaran", () => {
+    const c = ci("a", monthly({ tenor: 3 }), 700_000); // tagihan 1 lunas, tagihan 2 tersisa 300.000
+    expect(obligationLines(c, "2026-12-31").map((l) => l.amount)).toEqual([]);
+    expect(obligationLines(c, "2027-01-25").map((l) => [l.due, l.amount])).toEqual([["2027-01-25", 300_000]]);
+    expect(obligationLines(c, "2027-02-25").map((l) => l.amount)).toEqual([300_000, 500_000]);
+  });
+  it("akhir bulan dan tahun kabisat", () => {
+    const c = ci("a", monthly({ due_day: 31, start_date: "2028-01-01", tenor: 3 }));
+    expect(obligationLines(c, "2028-02-29").map((l) => l.due)).toEqual(["2028-01-31", "2028-02-29"]);
+    expect(obligationLines(c, "2028-02-28").map((l) => l.due)).toEqual(["2028-01-31"]);
+  });
+  it("fleksibel tanpa jatuh tempo: seluruh sisa utang; dengan jatuh tempo: mulai tanggal itu", () => {
+    expect(obligationLines(ci("f", flex(), 300_000), "2026-12-17")[0].amount).toBe(700_000);
+    const withDue = ci("f", flex({ due_on: "2027-01-10" }));
+    expect(obligationLines(withDue, "2027-01-09")).toEqual([]);
+    expect(obligationLines(withDue, "2027-01-10")[0].amount).toBe(1_000_000);
+    expect(obligationLines(ci("f", flex({ borrowed_on: "2027-03-01" })), "2027-02-28")).toEqual([]);
+    expect(obligationLines(ci("f", flex(), 1_000_000), "2027-02-28")).toEqual([]);
+  });
+  it("denda ikut dihitung pada tagihan yang sudah lewat", () => {
+    const c = ci("a", monthly({ late_fee: 25_000 }));
+    expect(shortfall([c], 0, "2026-12-25").obligation).toBe(500_000);
+    expect(shortfall([c], 0, "2026-12-26").obligation).toBe(525_000);
+  });
+});
+
+describe("rincian", () => {
+  it("per bulan dan per cicilan", () => {
+    const r = shortfall([ci("a", monthly({ tenor: 3 })), ci("f", flex({ due_on: "2027-01-10" }))], 0, "2027-02-28");
+    expect(r.byMonth).toEqual([
+      { month: "2026-12", total: 500_000 }, { month: "2027-01", total: 1_500_000 }, { month: "2027-02", total: 500_000 },
+    ]);
+    expect(r.byInstallment).toEqual([{ id: "a", name: "a", total: 1_500_000 }, { id: "f", name: "f", total: 1_000_000 }]);
+  });
+});
+
+describe("saran setoran", () => {
+  it("tanpa kekurangan tidak ada saran", () => {
+    expect(suggestDeposits(0, "2026-12-17", "2026-12-25")).toBeNull();
+  });
+  it("kekurangan 350.000, 8 hari lagi (setoran dimulai hari ini)", () => {
+    const p = suggestDeposits(350_000, "2026-12-17", "2026-12-25")!;
+    expect(p.perDay).toBe(Math.ceil(350_000 / 9));   // 17..25 = 9 hari
+    expect(p.perWeek).toBe(Math.ceil(350_000 / 2));  // setoran tgl 17 dan 24
+    expect(p.perMonth).toBe(350_000);                // hanya tgl 17
+  });
+  it("tanggal hari ini atau lewat: tutup sekarang", () => {
+    expect(suggestDeposits(100_000, "2026-12-17", "2026-12-17")).toEqual({ now: 100_000, perDay: null, perWeek: null, perMonth: null });
+  });
+  it("pembulatan ke atas", () => {
+    expect(suggestDeposits(10, "2026-12-17", "2026-12-19")!.perDay).toBe(4); // 3 hari → ceil(10/3)
+  });
+});
+
+describe("tanggal setoran", () => {
+  it("jumlah setoran harian, mingguan, bulanan", () => {
+    expect(depositsBy("2026-12-17", "2026-12-17", "hari")).toBe(1);
+    expect(depositsBy("2026-12-17", "2026-12-31", "minggu")).toBe(3);
+    expect(depositsBy("2026-01-31", "2026-03-31", "bulan")).toBe(3);
+    expect(depositsBy("2026-12-17", "2026-12-10", "hari")).toBe(0);
+  });
+  it("tanggal setoran ke-n", () => {
+    expect(depositDate("2026-12-17", "hari", 1)).toBe("2026-12-17");
+    expect(depositDate("2026-12-17", "minggu", 3)).toBe("2012-12-31".replace("2012", "2026"));
+    expect(depositDate("2026-12-17", "bulan", 3)).toBe("2027-02-17");
+    expect(addMonthsToDate("2026-01-31", 1)).toBe("2026-02-28");
+  });
+});
+
+describe("fundSufficientDate", () => {
+  const items = [ci("a", monthly({ tenor: 2 }))]; // 500.000 tgl 25 Des dan 25 Jan
+  const today = "2026-12-17";
+  it("tanpa kewajiban", () => {
+    expect(fundSufficientDate([], 0, today, 0, "hari").none).toBe(true);
+  });
+  it("dana sudah cukup untuk semuanya", () => {
+    expect(fundSufficientDate(items, 1_000_000, today, 0, "hari")).toEqual({ date: today, none: false, already: true });
+  });
+  it("setoran harian 50.000 dari dana 150.000 sudah cukup sepanjang waktu", () => {
+    // tgl 25 Des: 150k + 9×50k = 600k ≥ 500k; tgl 25 Jan: 150k + 40×50k ≥ 1.000.000
+    expect(fundSufficientDate(items, 150_000, today, 50_000, "hari")).toEqual({ date: today, none: false, already: true });
+  });
+  it("setoran harian 20.000: kurang di tengah jalan, cukup mulai 28 Jan 2027 (hitungan manual)", () => {
+    // kewajiban akhir 1.000.000 → butuh ceil((1.000.000 − 150.000) / 20.000) = 43 setoran → setoran ke-43 jatuh pada 17 Des + 42 hari
+    const r = fundSufficientDate(items, 150_000, today, 20_000, "hari");
+    expect(r).toEqual({ date: "2027-01-28", none: false, already: false });
+    // dan setelah tanggal itu dana memang tidak pernah kurang
+    for (const day of ["2027-01-28", "2027-02-15"]) {
+      expect(shortfall(items, 150_000 + 20_000 * depositsBy(today, day, "hari"), day).diff).toBeGreaterThanOrEqual(0);
+    }
+    expect(shortfall(items, 150_000 + 20_000 * depositsBy(today, "2027-01-27", "hari"), "2027-01-27").diff).toBeLessThan(0);
+  });
+  it("kurang hanya sementara: hasilnya hari setelah hari terakhir yang masih kurang", () => {
+    // setoran mingguan 200.000 mulai 17 Des: 17→200k, 24→400k, 31→600k. Tgl 25–30 Des (butuh 500k) kurang, 31 Des cukup.
+    // Setelah itu 25 Jan (butuh 1jt) sudah 6 setoran = 1,2jt, jadi tidak kurang lagi.
+    expect(fundSufficientDate(items, 0, today, 200_000, "minggu")).toEqual({ date: "2026-12-31", none: false, already: false });
+  });
+  it("setoran 0 dan dana kurang: tidak ada tanggal", () => {
+    expect(fundSufficientDate(items, 100_000, today, 0, "bulan").date).toBeNull();
+  });
+  it("nilai setoran besar langsung mencukupi sejak setoran pertama (hari ini)", () => {
+    const r = fundSufficientDate(items, 0, today, 2_000_000, "bulan");
+    expect(r.date).toBe(today);
+  });
+});
+
+describe("pembantu", () => {
+  it("endOfMonth", () => {
+    expect(endOfMonth("2026-12-17")).toBe("2026-12-31");
+    expect(endOfMonth("2028-02-10")).toBe("2028-02-29");
+  });
+  it("nearestDue memilih tagihan terdekat yang belum lunas", () => {
+    const near = nearestDue([ci("a", monthly({ due_day: 28 })), ci("b", monthly({ due_day: 20 })), ci("c", monthly({ due_day: 5 }), 500_000)]);
+    expect(near).toMatchObject({ id: "b", due: "2026-12-20" });
+    expect(nearestDue([])).toBeNull();
+  });
+});

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { Select } from "@/components/select";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { getAccounts, getCategories, getSession, one, withKind } from "@/lib/data";
 import { dayKey, fmtDay, startOfLocalDay } from "@/lib/format";
@@ -93,18 +94,21 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
           <div className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
             <div>
               <label htmlFor="akun" className="label">Akun</label>
-              <select id="akun" name="akun" defaultValue={akun} className="input">
-                <option value="">Semua akun</option>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
+              <Select
+                id="akun" name="akun" defaultValue={akun} title="Akun"
+                options={[{ value: "", label: "Semua akun" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+              />
             </div>
             <div>
               <label htmlFor="kategori" className="label">Kategori</label>
-              <select id="kategori" name="kategori" defaultValue={kat} className="input">
-                <option value="">Semua kategori</option>
-                <option value="none">Belum dikategorikan</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name} ({c.type})</option>)}
-              </select>
+              <Select
+                id="kategori" name="kategori" defaultValue={kat} title="Kategori"
+                options={[
+                  { value: "", label: "Semua kategori" },
+                  { value: "none", label: "Belum dikategorikan" },
+                  ...categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.name} (${c.type})` })),
+                ]}
+              />
             </div>
             <div>
               <label htmlFor="dari" className="label">Dari tanggal</label>

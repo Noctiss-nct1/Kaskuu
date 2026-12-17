@@ -3,17 +3,20 @@ import { Icon } from "@/components/icons";
 import { InstallmentForm } from "@/components/installment-form";
 import { badgeSource, Progress, recentProviderKeys, StatusChip } from "@/components/installment-ui";
 import { ProviderBadge } from "@/components/provider-badge";
+import { InstallmentCalculator } from "@/components/installment-calculator";
 import { EmptyState } from "@/components/txn-ui";
-import { getAccounts, getInstallments } from "@/lib/data";
-import { dayKey, fmtDate, rupiah } from "@/lib/format";
-import { summarize, type Status } from "@/lib/installments";
+import { getAccounts, getInstallments, getSession, one } from "@/lib/data";
+import { dayKey, fmtDate, rupiah, startOfLocalDay } from "@/lib/format";
+import { fundSufficientDate, nearestDue, shortfall, suggestDeposits, toCalcItems, depositDate, type Period } from "@/lib/installment-calc";
+import { isIsoDate, parseRupiah, summarize, type Status } from "@/lib/installments";
 import { splitWallets } from "@/lib/wallets";
 
 export const metadata = { title: "Cicilan" };
 
 const URGENCY: Record<Status, number> = { terlambat: 0, jatuh_tempo: 1, belum: 2, lunas: 3 };
 
-export default async function Cicilan() {
+export default async function Cicilan({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
   const [data, accounts] = await Promise.all([getInstallments(), getAccounts()]);
   const today = dayKey(new Date());
   const { fundTotal, funds } = splitWallets(accounts);
@@ -42,6 +45,28 @@ export default async function Cicilan() {
   const remaining = active.reduce((s, r) => s + r.s.remaining, 0);
   const recent = recentProviderKeys(data.installments);
 
+  // Kalkulator kurang/lebih. Tanggal bawaan: tagihan terdekat, atau hari ini.
+  const itemsNow = toCalcItems(data.installments, data.payments);
+  const near = nearestDue(itemsNow);
+  const reqDate = one(sp.sampai);
+  const asOf = isIsoDate(reqDate) ? reqDate : near?.due && near.due >= today ? near.due : today;
+  const per = (["hari", "minggu", "bulan"].includes(one(sp.per) ?? "") ? one(sp.per) : "minggu") as Period;
+  const deposit = parseRupiah(one(sp.setor) ?? "") ?? 0;
+
+  // Dana pada tanggal yang sudah lewat = saldo sekarang dikurangi gerakan dompet dana setelah tanggal itu.
+  let fund = fundTotal;
+  if (asOf < today && funds.length > 0) {
+    const { supabase } = await getSession();
+    const after = startOfLocalDay(depositDate(asOf, "hari", 2)).toISOString();
+    const { data: moved } = await supabase
+      .from("transactions").select("type,amount")
+      .eq("status", "tercatat").in("account_id", funds.map((f) => f.id)).gte("occurred_at", after).limit(5000);
+    fund -= (moved ?? []).reduce((sum, t) => sum + (t.type === "masuk" ? 1 : -1) * Number(t.amount), 0);
+  }
+  const calc = shortfall(toCalcItems(data.installments, data.payments, asOf < today ? asOf : undefined), fund, asOf);
+  const plan = suggestDeposits(-Math.min(0, calc.diff), today, asOf);
+  const suff = deposit > 0 ? fundSufficientDate(itemsNow, fundTotal, today, deposit, per) : null;
+
   return (
     <div className="space-y-4">
       <header>
@@ -60,6 +85,13 @@ export default async function Cicilan() {
                 {funds.length > 0 && <> · Dana cicilan: <span className="font-semibold text-white">{rupiah(fundTotal)}</span></>}
               </p>
             </div>
+          )}
+
+          {rows.length > 0 && (
+            <InstallmentCalculator
+              asOf={asOf} today={today} result={calc} plan={plan} deposit={deposit} per={per}
+              sufficiency={suff} hasFund={funds.length > 0}
+            />
           )}
 
           {rows.length === 0 ? (

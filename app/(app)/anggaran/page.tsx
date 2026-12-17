@@ -1,5 +1,6 @@
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { BudgetBar } from "@/components/charts";
+import { Select } from "@/components/select";
 import { deleteBudget, saveBudget } from "@/lib/actions";
 import { getCategories, getSession, pageAll } from "@/lib/data";
 import { addMonths, monthKey, monthLabel, rupiah, startOfLocalMonth } from "@/lib/format";
@@ -80,10 +81,10 @@ export default async function Anggaran() {
             <ActionForm action={saveBudget} className="space-y-3">
               <div>
                 <label htmlFor="b-cat" className="label">Kategori</label>
-                <select id="b-cat" name="category_id" required className="input" defaultValue="">
-                  <option value="" disabled>Pilih kategori…</option>
-                  {expenseCats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-                </select>
+                <Select
+                  id="b-cat" name="category_id" required placeholder="Pilih kategori…" title="Kategori"
+                  options={expenseCats.map((c) => ({ value: c.id, label: `${c.icon} ${c.name}` }))}
+                />
               </div>
               <div>
                 <label htmlFor="b-lim" className="label">Batas per bulan (Rp)</label>

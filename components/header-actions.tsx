@@ -1,10 +1,9 @@
 import { Suspense } from "react";
-import { signOut } from "@/lib/actions";
 import { getInstallments, getPendingCount, getSession, pageAllKind } from "@/lib/data";
 import { addMonths, dayKey, monthKey, startOfLocalMonth } from "@/lib/format";
 import { summarize } from "@/lib/installments";
 import { buildNotifications } from "@/lib/notifications";
-import { Icon } from "./icons";
+import { LogoutButton } from "./logout-button";
 import { NotifMenu } from "./notif-menu";
 
 /** Pengambilan data notifikasi dilakukan terpisah (streaming), jadi tidak menahan tampilan halaman. */
@@ -48,15 +47,7 @@ export function HeaderActions() {
       <Suspense fallback={<NotifMenu items={[]} loading />}>
         <Notifications />
       </Suspense>
-      <form action={signOut}>
-        <button
-          className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 md:w-auto md:px-4"
-          aria-label="Keluar"
-        >
-          <Icon name="logout" className="size-5" />
-          <span className="hidden md:inline">Keluar</span>
-        </button>
-      </form>
+      <LogoutButton />
     </div>
   );
 }

@@ -44,7 +44,7 @@ export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?
       </button>
 
       {open && (
-        <div role="region" aria-label="Notifikasi" className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+        <div role="region" aria-label="Notifikasi" className="fixed inset-x-3 top-[4.75rem] z-30 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[22rem]">
           <p className="px-2 pb-1 pt-1.5 text-sm font-semibold">Notifikasi</p>
           {items.length === 0 ? (
             <p className="px-2 py-5 text-center text-sm text-slate-600">Tidak ada yang perlu diperhatikan sekarang.</p>

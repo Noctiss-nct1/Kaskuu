@@ -6,6 +6,7 @@ import { approveTransaction, ignoreTransaction } from "@/lib/actions";
 import { fmtDateTime } from "@/lib/format";
 import type { Account, Category, Transaction } from "@/lib/types";
 import { Icon } from "./icons";
+import { Select } from "./select";
 import { Amount } from "./txn-ui";
 
 export type ReviewItem = Pick<
@@ -117,23 +118,21 @@ export function ReviewCard({
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor={`acc-${item.id}`}>Akun</label>
-            <select
-              id={`acc-${item.id}`} value={accountId} onChange={(e) => setAccountId(e.target.value)}
-              className={`input ${!accountId ? "border-amber-600" : ""}`}
-            >
-              <option value="">Pilih akun…</option>
-              {live.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            <Select
+              id={`acc-${item.id}`} value={accountId} onChange={setAccountId} placeholder="Pilih akun…" title="Akun"
+              className={!accountId ? "border-amber-600" : ""}
+              options={[{ value: "", label: "Pilih akun…" }, ...live.map((a) => ({ value: a.id, label: a.name }))]}
+            />
             {!item.account_id && item.source_last4 && (
               <p className="mt-1 text-[11px] text-slate-600">Kaskuu akan mengingat rekening ••{item.source_last4} untuk akun ini.</p>
             )}
           </div>
           <div>
             <label className="label" htmlFor={`cat-${item.id}`}>Kategori</label>
-            <select id={`cat-${item.id}`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="input">
-              <option value="">Belum dikategorikan</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-            </select>
+            <Select
+              id={`cat-${item.id}`} value={categoryId} onChange={setCategoryId} title="Kategori"
+              options={[{ value: "", label: "Belum dikategorikan" }, ...cats.map((c) => ({ value: c.id, label: `${c.icon} ${c.name}` }))]}
+            />
           </div>
         </div>
 

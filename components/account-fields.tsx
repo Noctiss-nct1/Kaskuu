@@ -5,6 +5,7 @@ import { BANK_OPTIONS, WALLET_OPTIONS } from "@/lib/banks";
 import { KIND_LABEL, type AccountWithBalance } from "@/lib/types";
 import { Icon } from "./icons";
 import { ProviderLogo, type ProviderKey } from "./provider-logo";
+import { Select } from "./select";
 
 const CHOICE =
   "flex min-h-14 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-medium text-slate-700 " +
@@ -44,9 +45,10 @@ export function AccountFields({ a }: { a?: AccountWithBalance }) {
       </div>
       <div>
         <label className="label" htmlFor={`ak-${k}`}>Jenis</label>
-        <select id={`ak-${k}`} name="kind" value={kind} onChange={(e) => setKind(e.target.value)} className="input">
-          {Object.entries(KIND_LABEL).map(([key, v]) => <option key={key} value={key}>{v}</option>)}
-        </select>
+        <Select
+          id={`ak-${k}`} name="kind" value={kind} onChange={setKind} title="Jenis dompet"
+          options={Object.entries(KIND_LABEL).map(([key, v]) => ({ value: key, label: v }))}
+        />
       </div>
       <div>
         <label className="label" htmlFor={`ao-${k}`}>Saldo awal (Rp)</label>
