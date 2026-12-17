@@ -25,7 +25,7 @@ function toKey(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-const PUBLIC_KEY = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
+const PUBLIC_KEY = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim().replace(/^["']|["']$/g, "").trim().replace(/=+$/, "");
 
 /** Kunci publik VAPID yang benar: 65 byte (87 karakter), diawali 0x04 (huruf B). */
 function validKey(k: string): Uint8Array<ArrayBuffer> | null {

@@ -24,12 +24,15 @@ export function pushConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 }
 
+/** Salinan nilai dari dashboard sering membawa tanda kutip, spasi, atau "=" di ujung; semuanya dibuang. */
+const cleanKey = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g, "").trim().replace(/=+$/, "");
+
 let ready = false;
 function setup() {
   if (ready) return;
-  const subject = process.env.VAPID_SUBJECT;
-  const valid = subject && /^(https:\/\/|mailto:)/.test(subject) ? subject : "https://kaskuu-app.vercel.app";
-  webpush.setVapidDetails(valid, process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+  const subject = (process.env.VAPID_SUBJECT ?? "").trim().replace(/^["']|["']$/g, "");
+  const valid = /^(https:\/\/|mailto:)/.test(subject) ? subject : "https://kaskuu-app.vercel.app";
+  webpush.setVapidDetails(valid, cleanKey(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY), cleanKey(process.env.VAPID_PRIVATE_KEY));
   ready = true;
 }
 
