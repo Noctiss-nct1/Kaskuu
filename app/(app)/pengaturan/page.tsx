@@ -4,17 +4,18 @@ import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 import { PushToggle } from "@/components/push-toggle";
 import { Select } from "@/components/select";
-import { deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveRule } from "@/lib/actions";
-import { getCategories, getSession } from "@/lib/data";
+import { changePin, deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveProfile, saveRule } from "@/lib/actions";
+import { getCategories, getProfileInfo, getSession } from "@/lib/data";
 import { dayKey, monthKey, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Pengaturan" };
 
 export default async function Pengaturan() {
   const { supabase, user } = await getSession();
-  const [categories, rulesRes] = await Promise.all([
+  const [categories, rulesRes, profile] = await Promise.all([
     getCategories(),
     supabase.from("rules").select("id,pattern,category_id").order("pattern"),
+    getProfileInfo(),
   ]);
   const rules = rulesRes.data ?? [];
   const catById = new Map(categories.map((c) => [c.id, c]));
@@ -24,11 +25,54 @@ export default async function Pengaturan() {
     <div className="space-y-4">
       <header>
         <h1 className="text-xl font-bold">Pengaturan</h1>
-        <p className="text-sm text-slate-600">{user.name ? `Masuk sebagai ${user.name}` : "Kamu sudah masuk"}</p>
+        <p className="text-sm text-slate-600">{profile.name ? `Masuk sebagai ${profile.name}` : "Kamu sudah masuk"}</p>
       </header>
 
       <div className="stagger grid items-start gap-4 lg:grid-cols-2">
       <div className="space-y-4">
+      {/* ── Profil ── */}
+      <section className="card" aria-label="Profil">
+        <h2 className="mb-3 text-sm font-semibold">Profil</h2>
+        <ActionForm action={saveProfile} className="space-y-3">
+          <div>
+            <label className="label" htmlFor="pf-name">Nama</label>
+            <input id="pf-name" name="name" defaultValue={profile.name} required minLength={2} maxLength={60} autoComplete="name" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="pf-phone">Nomor HP (opsional)</label>
+            <input id="pf-phone" name="phone" defaultValue={profile.phone} inputMode="tel" autoComplete="tel" maxLength={20} className="input" placeholder="mis. 081234567890" />
+          </div>
+          <div>
+            <label className="label" htmlFor="pf-email">Email</label>
+            <input id="pf-email" value={user.email} readOnly aria-readonly="true" tabIndex={-1} className="input bg-slate-50 text-slate-600" />
+            <p className="mt-1 text-xs text-slate-600">Email dipakai untuk masuk dan tidak bisa diubah di sini.</p>
+          </div>
+          {!profile.ready && <p className="text-xs font-medium text-amber-700">Profil butuh pembaruan database (SQL Profil) yang belum dijalankan; perubahan belum bisa disimpan.</p>}
+          <SubmitButton className="btn-primary">Simpan profil</SubmitButton>
+        </ActionForm>
+      </section>
+
+      {/* ── Keamanan ── */}
+      <section className="card" aria-label="Keamanan">
+        <h2 className="text-sm font-semibold">Keamanan</h2>
+        <p className="mb-3 text-xs text-slate-600">
+          {user.hasPin
+            ? "Ganti PIN yang dipakai untuk masuk dengan email."
+            : "Akunmu masuk lewat Google. Buat PIN bila ingin bisa masuk juga dengan email dan PIN."}
+        </p>
+        <ActionForm action={changePin} className="space-y-3">
+          <div>
+            <label className="label" htmlFor="pin-baru">{user.hasPin ? "PIN baru" : "Buat PIN"} (minimal 6 karakter)</label>
+            <input id="pin-baru" name="pin" type="password" required minLength={6} maxLength={72} autoComplete="new-password" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="pin-ulang">Ulangi PIN</label>
+            <input id="pin-ulang" name="pin2" type="password" required minLength={6} maxLength={72} autoComplete="new-password" className="input" />
+          </div>
+          <SubmitButton className="btn-primary">{user.hasPin ? "Ganti PIN" : "Buat PIN"}</SubmitButton>
+        </ActionForm>
+      </section>
+
       {/* ── Kategori ── */}
       <section className="card" aria-label="Kategori">
         <h2 className="mb-3 text-sm font-semibold">Kategori</h2>

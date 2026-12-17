@@ -16,7 +16,14 @@ export const getSession = cache(async () => {
   // Nama tampilan dari akun Google (kosong untuk akun email biasa).
   const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
   const rawName = [meta.full_name, meta.name].find((v) => typeof v === "string" && v.trim()) as string | undefined;
-  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "", name: rawName?.trim().slice(0, 60) ?? "" };
+  const providers = ((claims.app_metadata ?? {}) as { providers?: unknown }).providers;
+  const user = {
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : "",
+    name: rawName?.trim().slice(0, 60) ?? "",
+    /** Akun ini punya PIN (login email)? Akun Google murni belum punya. */
+    hasPin: Array.isArray(providers) && providers.includes("email"),
+  };
   return { supabase, user };
 });
 
@@ -161,4 +168,20 @@ export const getAllocSettings = cache(async (): Promise<AllocSettings> => {
     redistribute: data.alloc_redistribute as AllocSettings["redistribute"],
     ready: true,
   };
+});
+
+export interface ProfileInfo {
+  name: string;
+  phone: string;
+  /** false bila kolom profil belum ada di database (SQL Profil belum dijalankan). */
+  ready: boolean;
+}
+
+/** Nama dan nomor HP dari Pengaturan → Profil. Nama jatuh ke nama saat mendaftar / akun Google bila belum diisi. */
+export const getProfileInfo = cache(async (): Promise<ProfileInfo> => {
+  const { supabase, user } = await getSession();
+  const { data, error } = await supabase.from("profiles").select("full_name,phone").eq("id", user.id).maybeSingle();
+  if (error) return { name: user.name, phone: "", ready: false };
+  const row = data as { full_name: string | null; phone: string | null } | null;
+  return { name: row?.full_name?.trim() || user.name, phone: row?.phone ?? "", ready: true };
 });

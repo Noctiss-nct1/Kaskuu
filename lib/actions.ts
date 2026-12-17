@@ -70,7 +70,9 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
   const amount = parseAmountInput(str(fd, "amount"));
   const accountId = str(fd, "account_id");
   let categoryId: string | null = str(fd, "category_id") || null;
-  const when = fromLocalInput(str(fd, "occurred_at"));
+  // Tanpa isian waktu (mode "otomatis") transaksi baru memakai waktu saat disimpan.
+  const rawWhen = str(fd, "occurred_at");
+  const when = rawWhen ? fromLocalInput(rawWhen) : id ? null : new Date().toISOString();
   const merchant = str(fd, "merchant").slice(0, 120) || null;
   const note = str(fd, "note").slice(0, 300) || null;
 
@@ -126,7 +128,8 @@ export async function saveTransfer(_: ActionState, fd: FormData): Promise<Action
   const to = str(fd, "to_id");
   const check = checkTransfer(isUuid(from) ? from : "", isUuid(to) ? to : "", str(fd, "amount"));
   if (!check.ok) return fail(check.error);
-  const when = fromLocalInput(str(fd, "occurred_at"));
+  const rawWhen = str(fd, "occurred_at");
+  const when = rawWhen ? fromLocalInput(rawWhen) : new Date().toISOString();
   if (!when) return fail("Tanggal tidak valid.");
   const note = str(fd, "note").slice(0, 300) || null;
 
@@ -644,4 +647,45 @@ export async function sendTestPush(): Promise<ActionState> {
     );
   }
   return { ok: true, message: `Terkirim ke ${r.sent} perangkat.` };
+}
+
+// ───────────────────────── Profil & keamanan ─────────────────────────
+
+/** Simpan nama tampilan dan nomor HP (opsional). */
+export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, user } = await getSession();
+  const name = str(fd, "name").replace(/\s+/g, " ");
+  const phoneRaw = str(fd, "phone");
+  if (name.length < 2) return fail("Nama minimal 2 huruf.");
+  if (name.length > 60) return fail("Nama maksimal 60 karakter.");
+  let phone: string | null = null;
+  if (phoneRaw) {
+    const p = parsePhoneNumber(phoneRaw);
+    if (!p.ok) return fail(p.error);
+    phone = p.digits;
+  }
+  const { error } = await supabase.from("profiles").update({ full_name: name, phone }).eq("id", user.id);
+  if (error) return fail(/column|schema cache|does not exist/i.test(error.message) ? "Profil butuh pembaruan database (SQL Profil) yang belum dijalankan." : "Gagal menyimpan: " + error.message);
+  refresh();
+  return { ok: true, message: "Profil disimpan." };
+}
+
+/** Ganti PIN (kata sandi). Akun Google yang belum punya PIN memakai ini untuk membuatnya. */
+export async function changePin(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await getSession();
+  const pin = typeof fd.get("pin") === "string" ? (fd.get("pin") as string) : "";
+  const pin2 = typeof fd.get("pin2") === "string" ? (fd.get("pin2") as string) : "";
+  if (pin.length < 6) return fail("PIN minimal 6 karakter.");
+  if (pin.length > 72) return fail("PIN maksimal 72 karakter.");
+  if (pin !== pin2) return fail("PIN baru dan ulangannya tidak sama.");
+  const { error } = await supabase.auth.updateUser({ password: pin });
+  if (error) {
+    const code = (error as { code?: string }).code ?? "";
+    const msg = error.message.toLowerCase();
+    if (code === "same_password" || msg.includes("different from the old")) return fail("PIN baru harus berbeda dari PIN lama.");
+    if (code === "weak_password" || msg.includes("password should")) return fail("PIN terlalu lemah. Pakai minimal 6 karakter yang tidak mudah ditebak.");
+    if (code === "reauthentication_needed" || msg.includes("reauthentication")) return fail("Demi keamanan, keluar lalu masuk lagi, kemudian ulangi mengganti PIN.");
+    return fail("Gagal mengganti PIN: " + error.message);
+  }
+  return { ok: true, message: "PIN berhasil diganti." };
 }

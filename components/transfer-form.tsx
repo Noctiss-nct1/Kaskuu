@@ -6,6 +6,7 @@ import { rupiah, toLocalInput } from "@/lib/format";
 import type { AccountWithBalance } from "@/lib/types";
 import { ActionForm, SubmitButton } from "./action-form";
 import { Select } from "./select";
+import { TimeField } from "./time-field";
 
 const MAX_DIGITS = 13;
 
@@ -17,7 +18,8 @@ export function TransferForm({ accounts }: { accounts: AccountWithBalance[] }) {
   const [from, setFrom] = useState(first?.id ?? "");
   const [to, setTo] = useState(fund && fund.id !== first?.id ? fund.id : (live.find((a) => a.id !== first?.id)?.id ?? ""));
   const [digits, setDigits] = useState("");
-  const [when] = useState(() => toLocalInput(new Date()));
+  const [when, setWhen] = useState(() => toLocalInput(new Date()));
+  const [customTime, setCustomTime] = useState(false);
   const src = live.find((a) => a.id === from);
   // Tujuan tidak boleh sama dengan asal; bila terlanjur sama setelah asal diganti, pilih dompet lain.
   const toId = to !== from && live.some((a) => a.id === to) ? to : (live.find((a) => a.id !== from)?.id ?? "");
@@ -59,10 +61,13 @@ export function TransferForm({ accounts }: { accounts: AccountWithBalance[] }) {
           <p className="mt-1 text-xs text-amber-800">Melebihi saldo {src.name} saat ini ({rupiah(src.balance)}); saldonya akan minus.</p>
         )}
       </div>
-      <div>
-        <label htmlFor="tf-when" className="label">Tanggal &amp; waktu (WITA)</label>
-        <input id="tf-when" name="occurred_at" type="datetime-local" defaultValue={when} required className="input" />
-      </div>
+      <TimeField
+        id="tf-when" value={when} onChange={setWhen} custom={customTime}
+        onCustomChange={(c) => {
+          if (!c) setWhen(toLocalInput(new Date()));
+          setCustomTime(c);
+        }}
+      />
       <div>
         <label htmlFor="tf-note" className="label">Catatan (opsional)</label>
         <input id="tf-note" name="note" maxLength={300} className="input" placeholder="mis. isi dana cicilan Desember" />

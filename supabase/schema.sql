@@ -213,6 +213,10 @@ create table if not exists public.push_subscriptions (
 );
 create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id);
 
+-- Profil pengguna (Pengaturan → Profil): nama tampilan dan nomor HP (opsional, hanya angka).
+alter table public.profiles add column if not exists full_name text check (full_name is null or char_length(full_name) between 1 and 60);
+alter table public.profiles add column if not exists phone text check (phone is null or phone ~ '^[0-9]{9,15}$');
+
 -- ───────────────────────── View ─────────────────────────
 
 -- Saldo berjalan per akun = saldo awal + masuk − keluar (hanya transaksi berstatus tercatat)

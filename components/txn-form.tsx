@@ -8,6 +8,7 @@ import type { Account, Category, TxnType } from "@/lib/types";
 import { SubmitButton } from "./action-form";
 import { ReceiptScan } from "./receipt-scan";
 import { Icon } from "./icons";
+import { TimeField } from "./time-field";
 
 export interface TxnFormInitial {
   id?: string;
@@ -46,6 +47,8 @@ export function TxnForm({
   const [accountId, setAccountId] = useState(initial?.account_id ?? live[0]?.id ?? "");
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
   const [when, setWhen] = useState(() => toLocalInput(initial?.occurred_at ?? new Date()));
+  // Transaksi baru memakai waktu otomatis saat disimpan; mengubah transaksi lama menampilkan waktunya.
+  const [customTime, setCustomTime] = useState(!!initial?.id);
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [detailsOpen, setDetailsOpen] = useState(!!initial?.id);
@@ -97,7 +100,10 @@ export function TxnForm({
     if (r.amount) setDigits(String(r.amount).slice(0, MAX_DIGITS));
     if (r.merchant) setMerchant(r.merchant);
     if (r.note) setNote(r.note);
-    if (r.date) setWhen(`${r.date}T${r.time || "12:00"}`);
+    if (r.date) {
+      setWhen(`${r.date}T${r.time || "12:00"}`);
+      setCustomTime(true);
+    }
     const cat = r.category ? categories.find((c) => c.type === r.kind && c.name === r.category) : undefined;
     setCategoryId(cat?.id ?? "");
     setDetailsOpen(true);
@@ -211,13 +217,13 @@ export function TxnForm({
           Tanggal, merchant, catatan
         </summary>
         <div className="space-y-3 pb-2 pt-2">
-          <div>
-            <label htmlFor="occurred_at" className="label">Tanggal &amp; waktu (WITA)</label>
-            <input
-              id="occurred_at" name="occurred_at" type="datetime-local"
-              value={when} onChange={(e) => setWhen(e.target.value)} className="input"
-            />
-          </div>
+          <TimeField
+            id="occurred_at" value={when} onChange={setWhen} custom={customTime}
+            onCustomChange={(c) => {
+              if (!c) setWhen(toLocalInput(new Date()));
+              setCustomTime(c);
+            }}
+          />
           <div>
             <label htmlFor="merchant" className="label">Merchant / pihak lain</label>
             <input
