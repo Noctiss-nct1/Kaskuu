@@ -10,6 +10,8 @@ const DOT: Record<NotifLevel, string> = {
   warn: "bg-amber-600",
   info: "bg-blue-600",
 };
+/** Jumlah baris di panel lonceng; sisanya ada di halaman Notifikasi. */
+const PREVIEW = 5;
 const LEVEL_WORD: Record<NotifLevel, string> = { danger: "Penting", warn: "Perhatian", info: "Info" };
 
 /** Tombol lonceng dengan daftar notifikasi. Ditutup dengan klik di luar atau tombol Esc. */
@@ -49,8 +51,8 @@ export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?
           {items.length === 0 ? (
             <p className="px-2 py-5 text-center text-sm text-slate-600">Tidak ada yang perlu diperhatikan sekarang.</p>
           ) : (
-            <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-auto">
-              {items.map((n) => (
+            <ul className="divide-y divide-slate-100">
+              {items.slice(0, PREVIEW).map((n) => (
                 <li key={n.id}>
                   <Link href={n.href} onClick={() => setOpen(false)} className="flex gap-3 rounded-xl px-2 py-2.5 hover:bg-blue-50">
                     <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${DOT[n.level]}`} aria-hidden="true" />
@@ -62,6 +64,13 @@ export function NotifMenu({ items, loading = false }: { items: Notif[]; loading?
                 </li>
               ))}
             </ul>
+          )}
+          {items.length > 0 && (
+            <div className="mt-1 border-t border-slate-100 pt-1">
+              <Link href="/notifikasi" onClick={() => setOpen(false)} className="block rounded-xl px-2 py-2.5 text-center text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                Lihat semua{items.length > PREVIEW ? ` (${items.length})` : ""}
+              </Link>
+            </div>
           )}
         </div>
       )}
