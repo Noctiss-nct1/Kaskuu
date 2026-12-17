@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
+import { PushToggle } from "@/components/push-toggle";
 import { Select } from "@/components/select";
 import { deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveRule } from "@/lib/actions";
 import { getCategories, getSession } from "@/lib/data";
@@ -127,6 +128,15 @@ export default async function Pengaturan() {
           </span>
           <Icon name="chevron" className="size-4 text-slate-400" />
         </Link>
+      </section>
+
+      {/* ── Notifikasi push ── */}
+      <section className="card space-y-2" aria-label="Notifikasi">
+        <h2 className="text-sm font-semibold">Notifikasi ke ponsel</h2>
+        <p className="text-xs text-slate-600">
+          Tiap pagi (sekitar pukul 08.00 WITA) Kaskuu mengirim pengingat: cicilan terlambat atau jatuh tempo, anggaran hampir habis, dan transaksi yang perlu ditinjau. Tidak ada yang dikirim bila tidak ada yang perlu diingat. Aktifkan terpisah di tiap perangkat.
+        </p>
+        <PushToggle />
       </section>
 
       {/* ── Ekspor ── */}

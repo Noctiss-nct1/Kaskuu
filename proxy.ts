@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
-// Halaman yang boleh dibuka tanpa login. Endpoint penerima email punya token rahasia sendiri.
-const PUBLIC = ["/preview", "/login", "/auth", "/privasi", "/setup", "/api/ingest", "/manifest.webmanifest"];
+// Halaman yang boleh dibuka tanpa login. Endpoint penerima email punya token rahasia sendiri; /api/cron memeriksa CRON_SECRET.
+const PUBLIC = ["/preview", "/login", "/auth", "/privasi", "/setup", "/api/ingest", "/api/cron", "/manifest.webmanifest", "/sw.js"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

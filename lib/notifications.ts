@@ -62,3 +62,26 @@ export function buildNotifications({ today, pending, installments, budgets, soon
 
   return out.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
 }
+
+export interface DigestPayload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+
+/**
+ * Ringkasan harian untuk notifikasi push. Kosong (null) bila tidak ada yang perlu diberi tahu,
+ * supaya tidak mengirim notifikasi "tidak ada apa-apa".
+ */
+export function digestPayload(items: Notif[], maxLines = 3): DigestPayload | null {
+  if (items.length === 0) return null;
+  if (items.length === 1) {
+    const n = items[0];
+    return { title: n.title, body: n.detail, url: n.href, tag: "kaskuu-harian" };
+  }
+  const lines = items.slice(0, maxLines).map((n) => `• ${n.title}`);
+  const more = items.length - lines.length;
+  if (more > 0) lines.push(`+${more} lainnya`);
+  return { title: `Kaskuu: ${items.length} hal perlu perhatian`, body: lines.join("\n"), url: "/", tag: "kaskuu-harian" };
+}

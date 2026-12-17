@@ -201,6 +201,18 @@ alter table public.profiles add column if not exists alloc_period text not null 
 alter table public.profiles add column if not exists alloc_total bigint not null default 0 check (alloc_total >= 0);
 alter table public.profiles add column if not exists alloc_redistribute text not null default 'off' check (alloc_redistribute in ('off', 'kecil', 'besar'));
 
+-- Langganan notifikasi push (satu baris per perangkat/browser yang mengaktifkannya).
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id);
+
 -- ───────────────────────── View ─────────────────────────
 
 -- Saldo berjalan per akun = saldo awal + masuk − keluar (hanya transaksi berstatus tercatat)
@@ -238,6 +250,7 @@ alter table public.budgets enable row level security;
 alter table public.installment_providers enable row level security;
 alter table public.installments enable row level security;
 alter table public.installment_payments enable row level security;
+alter table public.push_subscriptions enable row level security;
 
 drop policy if exists "profil sendiri (baca)" on public.profiles;
 drop policy if exists "profil sendiri (ubah)" on public.profiles;
@@ -248,7 +261,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['accounts', 'categories', 'raw_messages', 'transactions', 'rules', 'budgets',
-                       'installment_providers', 'installments', 'installment_payments'] loop
+                       'installment_providers', 'installments', 'installment_payments', 'push_subscriptions'] loop
     execute format('drop policy if exists "milik sendiri" on public.%I', t);
     execute format(
       'create policy "milik sendiri" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);

@@ -11,6 +11,7 @@ import { checkAllocation } from "./installment-plan";
 import { PROVIDER_BY_KEY, isSafeLogoData } from "./providers";
 import { checkTransfer, isMissingKind } from "./wallets";
 import { ingestMessage } from "./ingest";
+import { pushConfigured, sendToUser } from "./push";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
@@ -585,4 +586,48 @@ export async function saveAllocation(_: ActionState, fd: FormData): Promise<Acti
   }
   refresh();
   return { ok: true, message: "Alokasi disimpan." };
+}
+
+// ───────────────────────── Notifikasi push ─────────────────────────
+
+const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
+
+/** Simpan langganan push perangkat ini untuk pengguna yang sedang login. */
+export async function savePushSubscription(input: { endpoint: string; p256dh: string; auth: string }): Promise<ActionState> {
+  const { user } = await getSession();
+  const { endpoint, p256dh, auth } = input ?? {};
+  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string") return fail("Data langganan tidak lengkap.");
+  if (endpoint.length > 2048 || !/^https:\/\//.test(endpoint)) return fail("Alamat langganan tidak valid.");
+  if (!B64URL.test(p256dh) || p256dh.length > 200 || !B64URL.test(auth) || auth.length > 100) return fail("Kunci langganan tidak valid.");
+
+  // Klien service role: satu endpoint = satu perangkat, jadi bila perangkat berpindah akun, barisnya ikut berpindah.
+  const { error } = await createAdminClient().from("push_subscriptions").upsert(
+    { user_id: user.id, endpoint, p256dh, auth },
+    { onConflict: "endpoint" },
+  );
+  if (error) return fail(missingTable(error.message) ? "Notifikasi butuh pembaruan database (SQL push) yang belum dijalankan." : "Gagal menyimpan: " + error.message);
+  return { ok: true };
+}
+
+/** Berhenti menerima notifikasi di perangkat ini. */
+export async function removePushSubscription(endpoint: string): Promise<ActionState> {
+  const { supabase } = await getSession();
+  if (typeof endpoint !== "string" || endpoint.length > 2048) return fail("Alamat langganan tidak valid.");
+  const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  if (error) return fail("Gagal menghapus: " + error.message);
+  return { ok: true };
+}
+
+/** Kirim notifikasi contoh ke semua perangkat milik pengguna ini. */
+export async function sendTestPush(): Promise<ActionState> {
+  const { user } = await getSession();
+  if (!pushConfigured()) return fail("Kunci notifikasi (VAPID) belum diisi di server.");
+  const r = await sendToUser(createAdminClient(), user.id, {
+    title: "Kaskuu",
+    body: "Notifikasi berhasil. Pengingat cicilan dan anggaran akan dikirim seperti ini.",
+    url: "/",
+    tag: "kaskuu-tes",
+  });
+  if (r.sent === 0) return fail(r.failed > 0 ? "Pengiriman gagal. Coba matikan lalu aktifkan lagi." : "Belum ada perangkat yang berlangganan.");
+  return { ok: true, message: `Terkirim ke ${r.sent} perangkat.` };
 }
