@@ -187,6 +187,7 @@ html.dark .bg-blue-100 { background-color: #1b2e5c; }
 html.dark .btn-soft { color: #8fb0f5; }
 html.dark .btn-danger { color: #ff9b9b; border-color: #5a2a30; }
 html.dark .logo-tile { background-color: #fff; }
+html.dark .logo-tile .logo-img { background: none; box-shadow: none; }
 html.dark .logo-img { background: #fff; border-radius: 4px; box-shadow: 0 0 0 3px #fff; }
 /* Teks biru gelap tidak terbaca di latar gelap */
 html.dark .text-blue-600,
