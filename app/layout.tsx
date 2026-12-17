@@ -25,6 +25,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// Lapisan logo intro, dari belakang ke depan (urutan DOM = urutan tumpukan).
+const INTRO_LAYERS = ["uang", "bayangan", "dompet", "koin", "batang1", "batang2", "batang3", "teks"];
+
 // Intro logo: tampil sekali per sesi (aplikasi dibuka), dilewati bila HP diatur "kurangi animasi".
 const INTRO_SCRIPT = `(function(){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches||sessionStorage.getItem("kaskuu-intro"))return;sessionStorage.setItem("kaskuu-intro","1");document.documentElement.setAttribute("data-intro","1")}catch(e){}})()`;
 
@@ -41,7 +44,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-full">
         <div className="intro" aria-hidden="true">
-          <Image src="/icons/logo-intro.png" alt="" width={379} height={377} priority />
+          <div className="intro-logo">
+            {INTRO_LAYERS.map((n) => (
+              <Image key={n} src={`/icons/intro/${n}.png`} alt="" width={379} height={377} priority unoptimized className={`il-${n}`} />
+            ))}
+          </div>
         </div>
         <LangProvider lang={lang}>{children}</LangProvider>
       </body>
