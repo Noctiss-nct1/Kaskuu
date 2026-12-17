@@ -4,7 +4,8 @@ import { ProviderLogo } from "@/components/provider-logo";
 import { Emblem } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
-import { getAccounts, getPendingCount, getSession, pageAll } from "@/lib/data";
+import { getAccounts, getPendingCount, getSession, pageAll, pageAllKind } from "@/lib/data";
+import { splitWallets } from "@/lib/wallets";
 import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfLocalDay, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Beranda" };
@@ -20,11 +21,12 @@ export default async function Dashboard() {
   const [accounts, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
     getAccounts(),
     getPendingCount(),
-    pageAll<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b) =>
-      supabase.from("transactions").select("type,amount,category_id")
-        .eq("status", "tercatat").gte("occurred_at", monthStart).lte("occurred_at", now.toISOString())
-        .order("occurred_at").order("id").range(a, b),
-    ),
+    // Transfer antar dompet dan setoran dana cicilan bukan pemasukan/pengeluaran.
+    pageAllKind<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b, real) => {
+      const q = supabase.from("transactions").select("type,amount,category_id")
+        .eq("status", "tercatat").gte("occurred_at", monthStart).lte("occurred_at", now.toISOString());
+      return (real ? q.eq("kind", "biasa") : q).order("occurred_at").order("id").range(a, b);
+    }),
     pageAll<{ type: "masuk" | "keluar"; amount: number; occurred_at: string; account_id: string }>((a, b) =>
       supabase.from("transactions").select("type,amount,occurred_at,account_id")
         .eq("status", "tercatat").gte("occurred_at", trendStart.toISOString()).lte("occurred_at", now.toISOString())
@@ -35,9 +37,9 @@ export default async function Dashboard() {
     supabase.from("budgets").select("id,category_id,monthly_limit,categories(name,icon)"),
   ]);
 
-  const live = accounts.filter((a) => !a.archived);
-  const liveIds = new Set(live.map((a) => a.id));
-  const total = live.reduce((s, a) => s + a.balance, 0);
+  // Total saldo tidak menghitung dompet "dana cicilan"; dana itu ditampilkan terpisah.
+  const { live, regular, funds, total, fundTotal } = splitWallets(accounts);
+  const regularIds = new Set(regular.map((a) => a.id));
   const masuk = monthRows.filter((t) => t.type === "masuk").reduce((s, t) => s + Number(t.amount), 0);
   const keluar = monthRows.filter((t) => t.type === "keluar").reduce((s, t) => s + Number(t.amount), 0);
 
@@ -46,7 +48,7 @@ export default async function Dashboard() {
   for (let i = 29; i >= 0; i--) days.push(dayKey(new Date(now.getTime() - i * 86_400_000)));
   const net = new Map<string, number>();
   for (const t of trendRows) {
-    if (!liveIds.has(t.account_id)) continue;
+    if (!regularIds.has(t.account_id)) continue;
     const k = dayKey(t.occurred_at);
     net.set(k, (net.get(k) ?? 0) + (t.type === "masuk" ? 1 : -1) * Number(t.amount));
   }
@@ -101,6 +103,11 @@ export default async function Dashboard() {
                   {rupiah(Math.abs(masuk - keluar))}
                 </span>
               </p>
+              {funds.length > 0 && (
+                <p className="mt-1 text-sm text-blue-100">
+                  Dana cicilan (terpisah): <span className="font-semibold text-white">{rupiah(fundTotal)}</span>
+                </p>
+              )}
             </section>
           )}
 
@@ -180,6 +187,7 @@ export default async function Dashboard() {
                     <span className="flex items-center gap-2">
                       {a.wallet_key || a.bank_key ? <ProviderLogo provider={(a.wallet_key ?? a.bank_key)!} className="h-5 w-auto" /> : <Icon name="wallet" className="size-4 text-blue-600" />} {a.name}
                       {a.last4 && <span className="text-xs text-slate-600">•••• {a.last4}</span>}
+                      {a.is_fund && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">Dana cicilan</span>}
                     </span>
                     <span className="font-semibold tabular-nums">{rupiah(a.balance)}</span>
                   </li>

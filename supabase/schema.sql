@@ -93,6 +93,54 @@ alter table public.accounts add column if not exists number_enc text;
 -- Jenis e-wallet (hanya untuk akun berjenis ewallet; null = e-wallet lain).
 alter table public.accounts add column if not exists wallet_key text check (wallet_key in ('ovo', 'gopay', 'shopeepay', 'dana'));
 
+-- ───────────────────────── Dana cicilan & transfer (Tahap 2) ─────────────────────────
+
+-- Dompet "dana cicilan": uangnya dipisah dari Total saldo dan tidak ikut tren saldo.
+alter table public.accounts add column if not exists is_fund boolean not null default false;
+
+-- Jenis transaksi: 'biasa' = pemasukan/pengeluaran sungguhan; 'transfer' = pindah uang antar dompet;
+-- 'setoran' = uang masuk ke dompet dana cicilan (bukan pemasukan). Hanya 'biasa' yang masuk laporan.
+alter table public.transactions add column if not exists kind text not null default 'biasa'
+  check (kind in ('biasa', 'transfer', 'setoran'));
+-- Dua baris transfer (keluar dari dompet asal, masuk ke dompet tujuan) memakai transfer_id yang sama.
+alter table public.transactions add column if not exists transfer_id uuid;
+create index if not exists transactions_transfer_idx on public.transactions (transfer_id) where transfer_id is not null;
+
+-- Jenis dihitung otomatis dari tipe dan dompetnya, jadi semua jalur input (manual, email, teks) ikut benar.
+create or replace function public.set_txn_kind() returns trigger language plpgsql as $$
+begin
+  if new.kind = 'transfer' then
+    return new;
+  end if;
+  if new.type = 'masuk' and new.account_id is not null
+     and exists (select 1 from public.accounts a where a.id = new.account_id and a.is_fund) then
+    new.kind := 'setoran';
+  else
+    new.kind := 'biasa';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists txn_kind on public.transactions;
+create trigger txn_kind before insert or update on public.transactions
+  for each row execute function public.set_txn_kind();
+
+-- Saat sebuah dompet dijadikan / dilepas dari dana cicilan, hitung ulang jenis transaksinya.
+create or replace function public.refresh_txn_kind() returns trigger language plpgsql as $$
+begin
+  if new.is_fund is distinct from old.is_fund then
+    update public.transactions set kind = kind where account_id = new.id and kind <> 'transfer';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists account_fund_changed on public.accounts;
+create trigger account_fund_changed after update of is_fund on public.accounts
+  for each row execute function public.refresh_txn_kind();
+
+-- Dompet bernama "Cicilan" yang sudah ada dijadikan dana cicilan (setoran lamanya ikut dihitung ulang).
+update public.accounts set is_fund = true where lower(trim(name)) = 'cicilan' and not is_fund;
+
 -- ───────────────────────── View ─────────────────────────
 
 -- Saldo berjalan per akun = saldo awal + masuk − keluar (hanya transaksi berstatus tercatat)
@@ -107,7 +155,7 @@ from public.accounts a
 left join public.transactions t on t.account_id = a.id
 group by a.id;
 
--- Ringkasan bulanan (zona waktu WITA)
+-- Ringkasan bulanan (zona waktu WITA). Transfer dan setoran dana cicilan tidak dihitung.
 create or replace view public.monthly_summary with (security_invoker = true) as
 select
   user_id,
@@ -115,7 +163,7 @@ select
   type,
   sum(amount)::bigint as total
 from public.transactions
-where status = 'tercatat'
+where status = 'tercatat' and kind = 'biasa'
 group by 1, 2, 3;
 
 -- ───────────────────────── Keamanan (RLS) ─────────────────────────

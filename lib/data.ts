@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import type { AccountWithBalance, Category } from "./types";
+import { isMissingKind } from "./wallets";
 
 /** Pengguna yang sedang login. Belum login → ke halaman masuk. Data tiap akun dipisahkan oleh RLS di database. */
 export const getSession = cache(async () => {
@@ -16,16 +17,26 @@ export const getSession = cache(async () => {
   return { supabase, user };
 });
 
+const ACCOUNT_COLUMNS = "id,name,kind,bank_key,last4,opening_balance,archived";
+
 export const getAccounts = cache(async (): Promise<AccountWithBalance[]> => {
   const { supabase } = await getSession();
-  const [withWallet, { data: balances }] = await Promise.all([
-    supabase.from("accounts").select("id,name,kind,bank_key,wallet_key,last4,opening_balance,archived").order("created_at"),
+  const [full, { data: balances }] = await Promise.all([
+    supabase.from("accounts").select(`${ACCOUNT_COLUMNS},wallet_key,is_fund`).order("created_at"),
     supabase.from("account_balances").select("account_id,balance"),
   ]);
-  // Bila kolom wallet_key belum dibuat di database (SQL belum dijalankan), tetap tampilkan akun tanpa itu.
-  const accounts = withWallet.error
-    ? (await supabase.from("accounts").select("id,name,kind,bank_key,last4,opening_balance,archived").order("created_at")).data
-    : withWallet.data;
+  // Kolom baru (wallet_key, is_fund) mungkin belum dibuat di database bila SQL belum dijalankan:
+  // coba kolom yang lebih sedikit supaya dompet tetap tampil.
+  let accounts = full.data;
+  if (full.error) {
+    for (const extra of [",wallet_key", ""]) {
+      const r = await supabase.from("accounts").select(ACCOUNT_COLUMNS + extra).order("created_at");
+      if (!r.error) {
+        accounts = r.data as unknown as typeof accounts;
+        break;
+      }
+    }
+  }
   const bal = new Map<string, number>((balances ?? []).map((b) => [b.account_id, Number(b.balance)]));
   return (accounts ?? []).map((a) => ({
     ...a,
@@ -76,4 +87,25 @@ export async function pageAll<T>(
     if ((data?.length ?? 0) < 1000) break;
   }
   return out;
+}
+
+/**
+ * Jalankan query dengan penyaring jenis "biasa" (tanpa transfer & setoran). Bila kolom `kind` belum ada di database,
+ * query diulang tanpa penyaring supaya halaman tidak rusak sebelum SQL dijalankan.
+ */
+export async function withKind<R extends { error: { message: string } | null }>(run: (onlyReal: boolean) => PromiseLike<R>): Promise<R> {
+  const r = await run(true);
+  return r.error && isMissingKind(r.error.message) ? run(false) : r;
+}
+
+/** Seperti pageAll, dengan perilaku withKind. */
+export async function pageAllKind<T>(
+  run: (from: number, to: number, onlyReal: boolean) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  try {
+    return await pageAll((a, b) => run(a, b, true));
+  } catch (e) {
+    if (e instanceof Error && isMissingKind(e.message)) return pageAll((a, b) => run(a, b, false));
+    throw e;
+  }
 }

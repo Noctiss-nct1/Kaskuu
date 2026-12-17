@@ -34,6 +34,7 @@ export function AccountFields({ a }: { a?: AccountWithBalance }) {
     <div className="grid gap-3 sm:grid-cols-2">
       {a && <input type="hidden" name="id" value={a.id} />}
       {a?.kind === "ewallet" && <input type="hidden" name="was_wallet" value="1" />}
+      {a?.is_fund && <input type="hidden" name="was_fund" value="1" />}
       <div className="sm:col-span-2">
         <label className="label" htmlFor={`an-${k}`}>Nama dompet / rekening</label>
         <input
@@ -50,6 +51,18 @@ export function AccountFields({ a }: { a?: AccountWithBalance }) {
       <div>
         <label className="label" htmlFor={`ao-${k}`}>Saldo awal (Rp)</label>
         <input id={`ao-${k}`} name="opening_balance" inputMode="numeric" defaultValue={a?.opening_balance ?? 0} className="input" />
+      </div>
+
+      <div className="sm:col-span-2">
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+          <input type="checkbox" name="is_fund" value="1" defaultChecked={!!a?.is_fund} className="mt-0.5 size-5 shrink-0 accent-blue-800" />
+          <span>
+            <span className="block font-medium text-slate-900">Dana cicilan (terpisah)</span>
+            <span className="block text-xs text-slate-600">
+              Uang di dompet ini khusus untuk membayar cicilan. Tidak ikut Total saldo, tren saldo, maupun pemasukan bulanan.
+            </span>
+          </span>
+        </label>
       </div>
 
       {kind !== "tunai" && (

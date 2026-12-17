@@ -8,6 +8,11 @@ export const LOGOS = {
   gopay: { w: 664, h: 160, label: "GoPay" },
   shopeepay: { w: 341, h: 160, label: "ShopeePay" },
   dana: { w: 413, h: 160, label: "DANA" },
+  // Penyedia pinjaman / cicilan (dipakai di fitur Cicilan).
+  homecredit: { w: 367, h: 160, label: "Home Credit" },
+  kredivo: { w: 474, h: 160, label: "Kredivo" },
+  kreditpintar: { w: 315, h: 256, label: "KreditPintar" },
+  spinjam: { w: 608, h: 160, label: "SPinjam" },
 } as const;
 
 export type ProviderKey = keyof typeof LOGOS;

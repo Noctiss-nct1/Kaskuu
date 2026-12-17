@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/action-form";
 import { deleteTransaction } from "@/lib/actions";
 import { decryptText } from "@/lib/crypto";
 import { getAccounts, getCategories, getSession } from "@/lib/data";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDateTime, rupiah } from "@/lib/format";
 import { SOURCE_LABEL, type RawMessage, type Transaction } from "@/lib/types";
 
 export const metadata = { title: "Ubah transaksi" };
@@ -22,6 +22,42 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
   ]);
   if (!data) notFound();
   const t = data as Transaction;
+
+  // Transfer antar dompet: dua baris berpasangan; tidak bisa diubah, hanya dihapus (keduanya sekaligus).
+  if (t.kind === "transfer") {
+    const { data: legs } = t.transfer_id
+      ? await supabase.from("transactions").select("type,accounts(name)").eq("transfer_id", t.transfer_id)
+      : { data: null };
+    const nameOf = (type: "masuk" | "keluar") =>
+      ((legs ?? []) as unknown as { type: string; accounts: { name: string } | null }[]).find((l) => l.type === type)?.accounts?.name ?? "—";
+    return (
+      <div className="max-w-md space-y-4">
+        <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
+          <Icon name="chevron" className="size-4 rotate-180" /> Transaksi
+        </Link>
+        <h1 className="text-xl font-bold">Transfer antar dompet</h1>
+        <section className="card" aria-label="Rincian transfer">
+          <p className="text-3xl font-bold tabular-nums">{rupiah(Number(t.amount))}</p>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Dari</dt><dd className="font-medium">{nameOf("keluar")}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Ke</dt><dd className="font-medium">{nameOf("masuk")}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Waktu</dt><dd className="font-medium">{fmtDateTime(t.occurred_at)}</dd></div>
+            {t.note && <div className="flex justify-between gap-3"><dt className="text-slate-600">Catatan</dt><dd className="text-right font-medium">{t.note}</dd></div>}
+          </dl>
+          <p className="mt-3 text-xs text-slate-600">
+            Transfer hanya memindahkan saldo dan tidak dihitung sebagai pemasukan atau pengeluaran. Untuk mengubahnya, hapus lalu buat transfer baru.
+          </p>
+        </section>
+        <form action={deleteTransaction} className="card">
+          <input type="hidden" name="id" value={t.id} />
+          <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
+            <Icon name="trash" className="size-4" /> Hapus transfer
+          </SubmitButton>
+          <p className="mt-2 text-center text-xs text-slate-600">Kedua sisi transfer dihapus dan saldo dihitung ulang.</p>
+        </form>
+      </div>
+    );
+  }
 
   // Jejak sumber (A6): tampilkan teks asli untuk transaksi otomatis.
   let raw: Pick<RawMessage, "sender" | "subject" | "received_at" | "channel"> | null = null;

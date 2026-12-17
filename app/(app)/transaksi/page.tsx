@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
-import { getAccounts, getCategories, getSession, one } from "@/lib/data";
+import { getAccounts, getCategories, getSession, one, withKind } from "@/lib/data";
 import { dayKey, fmtDay, startOfLocalDay } from "@/lib/format";
 
 export const metadata = { title: "Transaksi" };
@@ -16,32 +16,41 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
   const [accounts, categories] = await Promise.all([getAccounts(), getCategories()]);
 
   const q = (one(sp.q) ?? "").trim().slice(0, 60);
-  const tipe = one(sp.tipe) === "masuk" || one(sp.tipe) === "keluar" ? (one(sp.tipe) as "masuk" | "keluar") : "";
+  const tipe = ["masuk", "keluar", "transfer"].includes(one(sp.tipe) ?? "") ? (one(sp.tipe) as "masuk" | "keluar" | "transfer") : "";
   const akun = isId(one(sp.akun)) ? one(sp.akun)! : "";
   const kat = one(sp.kategori) === "none" ? "none" : isId(one(sp.kategori)) ? one(sp.kategori)! : "";
   const dari = isDay(one(sp.dari)) ? one(sp.dari)! : "";
   const sampai = isDay(one(sp.sampai)) ? one(sp.sampai)! : "";
   const limit = Math.min(Math.max(Number(one(sp.limit)) || 100, 100), 2000);
 
-  let query = supabase
-    .from("transactions")
-    .select(TXN_SELECT, { count: "exact" })
-    .eq("status", "tercatat")
-    .order("occurred_at", { ascending: false })
-    .order("id")
-    .limit(limit);
-  if (tipe) query = query.eq("type", tipe);
-  if (akun) query = query.eq("account_id", akun);
-  if (kat === "none") query = query.is("category_id", null);
-  else if (kat) query = query.eq("category_id", kat);
-  if (dari) query = query.gte("occurred_at", startOfLocalDay(dari).toISOString());
-  if (sampai) query = query.lt("occurred_at", new Date(startOfLocalDay(sampai).getTime() + 86_400_000).toISOString());
-  if (q) {
-    const safe = q.replace(/[,()%*\\]/g, " ").trim();
-    if (safe) query = query.or(`merchant.ilike.%${safe}%,note.ilike.%${safe}%`);
-  }
+  // "Pemasukan"/"Pengeluaran" tidak menampilkan transfer atau setoran; "Transfer" hanya menampilkan transfer.
+  const build = (kindFilter: boolean) => {
+    let query = supabase
+      .from("transactions")
+      .select(TXN_SELECT, { count: "exact" })
+      .eq("status", "tercatat")
+      .order("occurred_at", { ascending: false })
+      .order("id")
+      .limit(limit);
+    if (tipe === "transfer") query = query.eq("kind", "transfer");
+    else if (tipe) {
+      query = query.eq("type", tipe);
+      if (kindFilter) query = query.eq("kind", "biasa");
+    }
+    if (akun) query = query.eq("account_id", akun);
+    if (kat === "none") query = query.is("category_id", null);
+    else if (kat) query = query.eq("category_id", kat);
+    if (dari) query = query.gte("occurred_at", startOfLocalDay(dari).toISOString());
+    if (sampai) query = query.lt("occurred_at", new Date(startOfLocalDay(sampai).getTime() + 86_400_000).toISOString());
+    if (q) {
+      const safe = q.replace(/[,()%*\\]/g, " ").trim();
+      if (safe) query = query.or(`merchant.ilike.%${safe}%,note.ilike.%${safe}%`);
+    }
 
-  const { data, count } = await query;
+    return query;
+  };
+  // Bila kolom kind belum ada (SQL Tahap 2 belum dijalankan), ulangi tanpa penyaring jenis.
+  const { data, count } = await withKind((kindFilter) => build(kindFilter));
   const rows = (data ?? []) as TxnRowData[];
 
   const groups = new Map<string, TxnRowData[]>();
@@ -112,7 +121,7 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
       </form>
 
       <nav aria-label="Jenis transaksi" className="flex flex-wrap gap-2">
-        {[["", "Semua"], ["masuk", "Pemasukan"], ["keluar", "Pengeluaran"]].map(([v, label]) => (
+        {[["", "Semua"], ["masuk", "Pemasukan"], ["keluar", "Pengeluaran"], ["transfer", "Transfer"]].map(([v, label]) => (
           <Link key={v} href={href({ tipe: v })} aria-current={tipe === v ? "true" : undefined} className={`chip ${tipe === v ? "chip-active" : ""}`}>
             {label}
           </Link>
@@ -133,7 +142,8 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
       ) : (
         <div className="space-y-4">
           {[...groups.entries()].map(([day, list]) => {
-            const net = list.reduce((s, t) => s + (t.type === "masuk" ? 1 : -1) * Number(t.amount), 0);
+            // Transfer saling meniadakan (satu keluar, satu masuk), jadi tidak ikut dihitung dalam selisih harian.
+            const net = list.filter((t) => t.kind !== "transfer").reduce((s, t) => s + (t.type === "masuk" ? 1 : -1) * Number(t.amount), 0);
             return (
               <section key={day} aria-label={fmtDay(day)}>
                 <div className="mb-1 flex items-center justify-between px-2 text-xs font-semibold text-slate-600">

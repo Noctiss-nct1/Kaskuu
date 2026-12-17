@@ -6,6 +6,7 @@ import { parseAccountNumber, parsePhoneNumber } from "./account-number";
 import { encryptText } from "./crypto";
 import { getSession } from "./data";
 import { fromLocalInput } from "./format";
+import { checkTransfer, isMissingKind } from "./wallets";
 import { ingestMessage } from "./ingest";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
@@ -84,6 +85,7 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
   if (id) {
     const { data: old } = await supabase.from("transactions").select("*").eq("id", id).single();
     if (!old) return fail("Transaksi tidak ditemukan.");
+    if (old.kind === "transfer") return fail("Transfer tidak bisa diubah. Hapus lalu buat transfer baru.");
     const { error } = await supabase.from("transactions").update({ ...fields, status: "tercatat" }).eq("id", id);
     if (error) return fail("Gagal menyimpan: " + error.message);
     if (old.source !== "manual" && categoryId && categoryId !== old.category_id) await learnRule(merchant, categoryId);
@@ -102,9 +104,48 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
 export async function deleteTransaction(fd: FormData): Promise<void> {
   const { supabase } = await getSession();
   const id = str(fd, "id");
-  if (isUuid(id)) await supabase.from("transactions").delete().eq("id", id);
+  if (isUuid(id)) {
+    // Transfer terdiri dari dua baris (keluar dan masuk); keduanya dihapus bersama supaya saldo tetap seimbang.
+    const { data: t } = await supabase.from("transactions").select("transfer_id").eq("id", id).maybeSingle();
+    const pair = (t as { transfer_id?: string | null } | null)?.transfer_id;
+    if (pair && isUuid(pair)) await supabase.from("transactions").delete().eq("transfer_id", pair);
+    else await supabase.from("transactions").delete().eq("id", id);
+  }
   refresh();
   redirect("/transaksi");
+}
+
+/** Pindahkan uang antar dompet. Dicatat sebagai dua baris berpasangan; bukan pemasukan atau pengeluaran. */
+export async function saveTransfer(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, user } = await getSession();
+  const from = str(fd, "from_id");
+  const to = str(fd, "to_id");
+  const check = checkTransfer(isUuid(from) ? from : "", isUuid(to) ? to : "", str(fd, "amount"));
+  if (!check.ok) return fail(check.error);
+  const when = fromLocalInput(str(fd, "occurred_at"));
+  if (!when) return fail("Tanggal tidak valid.");
+  const note = str(fd, "note").slice(0, 300) || null;
+
+  const { data: accs } = await supabase.from("accounts").select("id,name,archived").in("id", [from, to]);
+  const src = accs?.find((a) => a.id === from);
+  const dst = accs?.find((a) => a.id === to);
+  if (!src || !dst) return fail("Dompet tidak ditemukan.");
+  if (src.archived || dst.archived) return fail("Dompet yang diarsipkan tidak bisa dipakai untuk transfer.");
+
+  const transferId = crypto.randomUUID();
+  const base = {
+    user_id: user.id, amount: check.amount, occurred_at: when, note,
+    status: "tercatat", source: "manual", kind: "transfer", transfer_id: transferId,
+  };
+  const { error } = await supabase.from("transactions").insert([
+    { ...base, account_id: from, type: "keluar", merchant: `Transfer ke ${dst.name}`.slice(0, 120) },
+    { ...base, account_id: to, type: "masuk", merchant: `Transfer dari ${src.name}`.slice(0, 120) },
+  ]);
+  if (error) {
+    return fail(isMissingKind(error.message) ? "Fitur transfer butuh pembaruan database (SQL Tahap 2) yang belum dijalankan." : "Gagal menyimpan transfer: " + error.message);
+  }
+  refresh();
+  return { ok: true, message: `Transfer ${dst.name} berhasil dicatat.` };
 }
 
 /** Setujui transaksi otomatis dari antrean tinjauan. */
@@ -161,6 +202,8 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
   const number = str(fd, "account_number");
   const wallet = str(fd, "wallet_key");
   const wasWallet = str(fd, "was_wallet") === "1";
+  const isFund = str(fd, "is_fund") === "1";
+  const wasFund = str(fd, "was_fund") === "1";
   const opening = str(fd, "opening_balance").replace(/[.\s]/g, "");
 
   if (!name) return fail("Nama akun wajib diisi.");
@@ -179,6 +222,9 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
   // wallet_key hanya ditulis bila perlu, supaya akun bank tetap bisa disimpan walau kolomnya belum ada di database.
   if (kind === "ewallet") row.wallet_key = wallet || null;
   else if (id && wasWallet) row.wallet_key = null;
+  // Sama untuk is_fund: hanya ditulis bila dipakai atau sedang dilepas.
+  if (isFund) row.is_fund = true;
+  else if (id && wasFund) row.is_fund = false;
 
   if (kind === "tunai") {
     row.last4 = null;

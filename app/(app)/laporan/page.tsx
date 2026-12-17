@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CATEGORY_COLORS, Donut, MonthlyBars, type MonthBar } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState } from "@/components/txn-ui";
-import { getCategories, getSession, one, pageAll } from "@/lib/data";
+import { getCategories, getSession, one, pageAllKind } from "@/lib/data";
 import { addMonths, isMonthKey, monthKey, monthLabel, rupiah, startOfLocalMonth } from "@/lib/format";
 
 export const metadata = { title: "Laporan" };
@@ -20,11 +20,11 @@ export default async function Laporan({ searchParams }: { searchParams: Promise<
   const first = addMonths(ym, -5);
 
   const [rows, { data: summary }] = await Promise.all([
-    pageAll<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b) =>
-      supabase.from("transactions").select("type,amount,category_id")
-        .eq("status", "tercatat").gte("occurred_at", start).lt("occurred_at", end)
-        .order("occurred_at").order("id").range(a, b),
-    ),
+    pageAllKind<{ type: "masuk" | "keluar"; amount: number; category_id: string | null }>((a, b, real) => {
+      const q = supabase.from("transactions").select("type,amount,category_id")
+        .eq("status", "tercatat").gte("occurred_at", start).lt("occurred_at", end);
+      return (real ? q.eq("kind", "biasa") : q).order("occurred_at").order("id").range(a, b);
+    }),
     supabase.from("monthly_summary").select("month,type,total").gte("month", first).lte("month", ym),
   ]);
 

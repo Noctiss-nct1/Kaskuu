@@ -41,8 +41,19 @@ export function AutoBadge({ t }: { t: Pick<Transaction, "source" | "status"> }) 
   );
 }
 
+/** Label kecil untuk transfer dan setoran dana cicilan (bukan pemasukan/pengeluaran). */
+export function KindBadge({ kind }: { kind?: string }) {
+  if (kind !== "transfer" && kind !== "setoran") return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+      {kind === "transfer" ? "Transfer" : "Setoran dana cicilan"}
+    </span>
+  );
+}
+
 export function TxnRow({ t }: { t: TxnRowData }) {
-  const title = t.merchant || t.note || t.categories?.name || (t.type === "masuk" ? "Pemasukan" : "Pengeluaran");
+  const transfer = t.kind === "transfer";
+  const title = t.merchant || t.note || t.categories?.name || (transfer ? "Transfer" : t.type === "masuk" ? "Pemasukan" : "Pengeluaran");
   return (
     <Link
       href={`/transaksi/${t.id}`}
@@ -52,14 +63,14 @@ export function TxnRow({ t }: { t: TxnRowData }) {
         className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-lg"
         aria-hidden="true"
       >
-        {t.categories?.icon ?? (t.type === "masuk" ? "📥" : "📤")}
+        {transfer ? "🔁" : (t.categories?.icon ?? (t.type === "masuk" ? "📥" : "📤"))}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-slate-900">{title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
           <span>{fmtTime(t.occurred_at)}</span>
           <span aria-hidden="true">·</span>
-          <span className="truncate">{t.categories?.name ?? "Belum dikategorikan"}</span>
+          <span className="truncate">{transfer ? "Transfer antar dompet" : (t.categories?.name ?? (t.kind === "setoran" ? "Setoran" : "Belum dikategorikan"))}</span>
           {t.accounts && (
             <>
               <span aria-hidden="true">·</span>
@@ -67,6 +78,7 @@ export function TxnRow({ t }: { t: TxnRowData }) {
             </>
           )}
           <AutoBadge t={t} />
+          <KindBadge kind={t.kind} />
         </span>
       </span>
       <Amount type={t.type} value={t.amount} className="text-sm" />

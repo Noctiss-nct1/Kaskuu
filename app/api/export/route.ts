@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   let q = supabase
     .from("transactions")
-    .select("occurred_at,type,amount,merchant,note,source,accounts(name),categories(name)")
+    .select("*,accounts(name),categories(name)")
     .eq("status", "tercatat")
     .order("occurred_at", { ascending: true })
     .limit(50_000);
@@ -36,13 +36,14 @@ export async function GET(request: NextRequest) {
   const { data, error } = await q;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const head = ["Tanggal", "Waktu", "Tipe", "Jumlah", "Akun", "Kategori", "Merchant", "Catatan", "Sumber"];
+  const head = ["Tanggal", "Waktu", "Tipe", "Jumlah", "Akun", "Kategori", "Merchant", "Catatan", "Sumber", "Jenis"];
   const rows = (data ?? []).map((t) => {
     const acc = t.accounts as unknown as { name: string } | null;
     const cat = t.categories as unknown as { name: string } | null;
     return [
       dayKey(t.occurred_at), fmtTime(t.occurred_at), t.type === "masuk" ? "Masuk" : "Keluar",
       t.amount, acc?.name, cat?.name, t.merchant, t.note, t.source,
+      t.kind === "transfer" ? "Transfer" : t.kind === "setoran" ? "Setoran dana cicilan" : "Biasa",
     ].map(csvCell).join(",");
   });
 

@@ -1,6 +1,8 @@
 export type TxnType = "masuk" | "keluar";
 export type TxnStatus = "tercatat" | "perlu_ditinjau" | "diabaikan";
 export type TxnSource = "manual" | "email" | "teks" | "webhook";
+/** biasa = pemasukan/pengeluaran; transfer = pindah antar dompet; setoran = uang masuk ke dana cicilan. */
+export type TxnKind = "biasa" | "transfer" | "setoran";
 export type AccountKind = "bank" | "ewallet" | "tunai";
 
 export interface Account {
@@ -13,6 +15,8 @@ export interface Account {
   last4: string | null;
   opening_balance: number;
   archived: boolean;
+  /** Dompet "dana cicilan": dipisah dari Total saldo. Kosong bila kolomnya belum ada di database. */
+  is_fund?: boolean;
 }
 
 export interface AccountWithBalance extends Account {
@@ -43,6 +47,9 @@ export interface Transaction {
   confidence: number | null;
   raw_message_id: string | null;
   created_at?: string;
+  /** Kosong (dianggap biasa) bila kolomnya belum ada di database. */
+  kind?: TxnKind;
+  transfer_id?: string | null;
 }
 
 export interface Rule {

@@ -1,18 +1,19 @@
 import { AccountFields } from "@/components/account-fields";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ProviderLogo } from "@/components/provider-logo";
+import { TransferForm } from "@/components/transfer-form";
 import { Icon } from "@/components/icons";
 import { deleteAccount, saveAccount, setAccountArchived } from "@/lib/actions";
 import { getAccounts } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/types";
+import { splitWallets } from "@/lib/wallets";
 
 export const metadata = { title: "Dompet" };
 
 export default async function Dompet() {
   const accounts = await getAccounts();
-  const live = accounts.filter((a) => !a.archived);
-  const total = live.reduce((s, a) => s + a.balance, 0);
+  const { live, funds, total, fundTotal } = splitWallets(accounts);
 
   return (
     <div className="space-y-4">
@@ -27,8 +28,13 @@ export default async function Dompet() {
         <section className="space-y-3" aria-label="Daftar dompet">
           {live.length > 0 && (
             <div className="hero-navy rounded-2xl p-5 text-white shadow-sm">
-              <p className="text-sm font-medium text-blue-100">Total semua dompet</p>
+              <p className="text-sm font-medium text-blue-100">Total saldo</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
+              {funds.length > 0 && (
+                <p className="mt-2 text-sm text-blue-100">
+                  Dana cicilan (terpisah, tidak ikut total): <span className="font-semibold text-white">{rupiah(fundTotal)}</span>
+                </p>
+              )}
             </div>
           )}
 
@@ -58,6 +64,7 @@ export default async function Dompet() {
                         <span className="block truncate text-sm font-medium">{a.name}{a.archived && " (diarsipkan)"}</span>
                         <span className="block text-xs text-slate-600">
                           {KIND_LABEL[a.kind]}{a.last4 ? ` · •••• ${a.last4}` : ""}
+                          {a.is_fund && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">Dana cicilan</span>}
                         </span>
                       </span>
                     </span>
@@ -86,15 +93,26 @@ export default async function Dompet() {
           </ul>
         </section>
 
-        <section id="tambah" className="card scroll-mt-4 lg:sticky lg:top-6" aria-label="Tambah dompet">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Icon name="plus" className="size-4" /> Tambah dompet atau rekening
-          </h2>
-          <ActionForm action={saveAccount} className="space-y-3">
-            <AccountFields />
-            <SubmitButton className="btn-primary btn-sm">Simpan dompet</SubmitButton>
-          </ActionForm>
-        </section>
+        <div className="space-y-4 lg:sticky lg:top-6">
+          {live.length >= 2 && (
+            <section id="transfer" className="card scroll-mt-4" aria-label="Transfer antar dompet">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                <Icon name="swap" className="size-4" /> Transfer antar dompet
+              </h2>
+              <TransferForm accounts={accounts} />
+            </section>
+          )}
+
+          <section id="tambah" className="card scroll-mt-4" aria-label="Tambah dompet">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+              <Icon name="plus" className="size-4" /> Tambah dompet atau rekening
+            </h2>
+            <ActionForm action={saveAccount} className="space-y-3">
+              <AccountFields />
+              <SubmitButton className="btn-primary btn-sm">Simpan dompet</SubmitButton>
+            </ActionForm>
+          </section>
+        </div>
       </div>
     </div>
   );
