@@ -23,7 +23,7 @@ const ITEMS: Item[] = [
   { href: "/dompet", label: "Dompet", icon: "wallet", mobile: false },
   { href: "/cicilan", label: "Cicilan", icon: "card", mobile: false },
   { href: "/anggaran", label: "Anggaran", icon: "target", mobile: false },
-  { href: "/pengaturan", label: "Pengaturan", icon: "sliders", mobile: false, also: ["/sumber"] },
+  { href: "/pengaturan", label: "Pengaturan", icon: "gear", mobile: false, also: ["/sumber"] },
 ];
 
 /** Di ponsel, menu yang tidak muat di bilah bawah dikumpulkan di "Lainnya". */
@@ -64,7 +64,7 @@ export function Nav({
       {/* Ponsel: bilah bawah */}
       <nav
         aria-label="Menu utama"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-blue-900 bg-blue-800 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="mx-auto grid max-w-md grid-cols-5">
           {mobileItems.map((i) => (
@@ -74,12 +74,12 @@ export function Nav({
                 prefetch
                 aria-current={active(i) ? "page" : undefined}
                 className={`group flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors active:scale-95 ${
-                  active(i) ? "text-blue-600" : "text-slate-600"
+                  active(i) ? "text-white" : "text-white/70"
                 }`}
               >
                 <span
                   className={`relative rounded-full px-4 py-1 transition-all duration-300 ease-out ${
-                    active(i) ? "scale-110 bg-blue-50" : "group-hover:bg-slate-100"
+                    active(i) ? "scale-110 bg-white/20" : "group-hover:bg-white/10"
                   }`}
                 >
                   <Icon name={i.icon} className={`size-6 transition-transform duration-300 ${active(i) ? "-translate-y-0.5" : ""}`} />

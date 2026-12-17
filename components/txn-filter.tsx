@@ -45,7 +45,7 @@ export function TxnFilter({ q, tipe, akun, kat, dari, sampai, accountOptions, ca
   }, [open]);
 
   return (
-    <form ref={box} action="/transaksi" className="relative">
+    <form ref={box} action="/transaksi" className="relative z-20">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
