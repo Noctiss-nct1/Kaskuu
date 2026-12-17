@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
+import { Preferences } from "@/components/preferences";
 import { PushToggle } from "@/components/push-toggle";
 import { Select } from "@/components/select";
 import { changePin, deleteAllRawTexts, deleteCategory, deleteEverything, deleteRule, saveCategory, saveProfile, saveRule } from "@/lib/actions";
@@ -71,6 +72,12 @@ export default async function Pengaturan() {
           </div>
           <SubmitButton className="btn-primary">{user.hasPin ? "Ganti PIN" : "Buat PIN"}</SubmitButton>
         </ActionForm>
+      </section>
+
+      {/* ── Preferensi ── */}
+      <section className="card" aria-label="Preferensi">
+        <h2 className="mb-3 text-sm font-semibold">Preferensi</h2>
+        <Preferences />
       </section>
 
       {/* ── Kategori ── */}

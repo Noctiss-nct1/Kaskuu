@@ -148,3 +148,63 @@ body {
   }
   .skeleton::after { animation: none; }
 }
+
+/* ───────────── Mode gelap ─────────────
+   Aktif bila <html> punya kelas "dark" (diatur skrip kecil di layout dari pilihan di Pengaturan → Preferensi).
+   Skala abu-abu (slate) dibalik, jadi teks gelap menjadi terang dan latar terang menjadi gelap tanpa mengubah komponen.
+   Aturan di bawah tidak berada di dalam @layer, sehingga mengalahkan kelas utilitas bawaan. */
+html.dark {
+  color-scheme: dark;
+  --color-slate-50: #152241;
+  --color-slate-100: #1a2a4d;
+  --color-slate-200: #25375f;
+  --color-slate-300: #324675;
+  --color-slate-400: #6e82aa;
+  --color-slate-500: #8799bd;
+  --color-slate-600: #a3b2d0;
+  --color-slate-700: #c0cbe2;
+  --color-slate-800: #d7dfee;
+  --color-slate-900: #eaf0fa;
+  --color-slate-950: #f4f7fd;
+  --color-blue-50: #15244a;
+  --color-blue-200: #28407a;
+}
+html.dark body {
+  background-color: #0a1224;
+  background-image: linear-gradient(to bottom, #0f1b36 0, #0c162b 320px, #0a1224 640px);
+  color: #eaf0fa;
+}
+/* Permukaan putih → permukaan gelap (logo penyedia tetap berlatar putih agar terbaca) */
+html.dark .card,
+html.dark .btn-ghost,
+html.dark .btn-danger,
+html.dark .chip:not(.chip-active),
+html.dark .bg-white:not(.logo-tile) {
+  background-color: #111d38;
+}
+html.dark .input { background-color: #0d172e; }
+html.dark .bg-blue-100 { background-color: #1b2e5c; }
+html.dark .btn-soft { color: #8fb0f5; }
+html.dark .btn-danger { color: #ff9b9b; border-color: #5a2a30; }
+html.dark .logo-tile { background-color: #fff; }
+html.dark .logo-img { background: #fff; border-radius: 4px; box-shadow: 0 0 0 3px #fff; }
+/* Teks biru gelap tidak terbaca di latar gelap */
+html.dark .text-blue-600,
+html.dark .text-blue-700,
+html.dark .text-blue-800,
+html.dark .text-blue-900 { color: #8fb0f5; }
+/* Penanda status: latar pucat → latar gelap bernuansa sama */
+html.dark .bg-amber-50 { background-color: #2a2110; }
+html.dark .bg-red-50 { background-color: #2b1418; }
+html.dark .bg-green-50 { background-color: #10291d; }
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-700 { color: #f0cf85; }
+html.dark .text-red-700,
+html.dark .text-red-600 { color: #ff9b9b; }
+html.dark .text-green-700,
+html.dark .text-green-800 { color: #6fdc98; }
+html.dark .border-red-200 { border-color: #5a2a30; }
+html.dark pre.bg-slate-900 { background-color: #060d1c; color: #e2e8f0; }
+html.dark .skeleton { background: #1d2c4f; }
+html.dark svg [stroke="#EFF6FF"] { stroke: #1b2e5c; }

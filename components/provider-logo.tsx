@@ -19,5 +19,5 @@ export type ProviderKey = keyof typeof LOGOS;
 
 export function ProviderLogo({ provider, className = "h-7 w-auto" }: { provider: ProviderKey; className?: string }) {
   const l = LOGOS[provider];
-  return <Image src={`/logos/${provider}.png`} alt={l.label} width={l.w} height={l.h} className={`${className} object-contain`} />;
+  return <Image src={`/logos/${provider}.png`} alt={l.label} width={l.w} height={l.h} className={`${className} logo-img object-contain`} />;
 }
