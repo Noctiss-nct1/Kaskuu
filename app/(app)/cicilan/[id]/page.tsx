@@ -61,8 +61,8 @@ export default async function RincianCicilan({ params }: { params: Promise<{ id:
         <StatusChip status={s.status} />
       </header>
 
-      <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
-        <div className="space-y-4">
+      <div className="stagger grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="min-w-0 space-y-4">
           <section className="card space-y-3" aria-label="Ringkasan">
             <div className="grid grid-cols-3 gap-3 text-sm">
               <div><p className="text-xs text-slate-600">Total</p><p className="font-semibold tabular-nums">{rupiah(s.total)}</p></div>

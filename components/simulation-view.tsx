@@ -74,7 +74,7 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
           Alokasi dan simulasi dipakai untuk cicilan <strong>fleksibel</strong> (bayar kapan saja). Cicilan bulanan sudah punya jadwal tetap di halaman rinciannya.
         </EmptyState>
       ) : (
-        <div className="stagger grid items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <div className="stagger grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <section className="card lg:sticky lg:top-6" aria-label="Alokasi">
             <h2 className="mb-3 text-sm font-semibold">Dana &amp; alokasi</h2>
             {!settings.ready && (
@@ -86,7 +86,7 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
             />
           </section>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <form action="/cicilan/simulasi" className="card grid gap-3 sm:grid-cols-2" aria-label="Pengaturan simulasi">
               <div>
                 <label htmlFor="sim-start" className="label">Mulai menyisihkan</label>
@@ -137,8 +137,8 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
 
                 <section className="card !p-0" aria-label="Per cicilan">
                   <h2 className="px-4 pt-4 text-sm font-semibold">Per cicilan</h2>
-                  <div className="overflow-x-auto p-2">
-                    <table className="w-full min-w-[34rem] text-left text-sm">
+                  <div className="overflow-x-auto overscroll-x-contain p-2">
+                    <table className="w-full min-w-[34rem] text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
                       <thead className="text-xs text-slate-600">
                         <tr><th className="px-2 py-1.5 font-medium">Cicilan</th><th className="px-2 py-1.5 text-right font-medium">Sisa</th><th className="px-2 py-1.5 text-right font-medium">Alokasi</th><th className="px-2 py-1.5 text-right font-medium">Lunas pada</th><th className="px-2 py-1.5 text-right font-medium">Bayar terakhir</th></tr>
                       </thead>
@@ -165,8 +165,8 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
 
                 <section className="card !p-0" aria-label="Perbandingan skenario">
                   <h2 className="px-4 pt-4 text-sm font-semibold">Bandingkan pengalihan</h2>
-                  <div className="overflow-x-auto p-2">
-                    <table className="w-full min-w-[28rem] text-left text-sm">
+                  <div className="overflow-x-auto overscroll-x-contain p-2">
+                    <table className="w-full min-w-[28rem] text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
                       <thead className="text-xs text-slate-600">
                         <tr><th className="px-2 py-1.5 font-medium">Skenario</th><th className="px-2 py-1.5 text-right font-medium">Lunas semua</th><th className="px-2 py-1.5 text-right font-medium">Lama</th></tr>
                       </thead>
@@ -188,8 +188,8 @@ export function SimulationView({ data, settings, sp, today }: { data: Data; sett
 
                 <section className="card !p-0" aria-label="Jadwal pembayaran">
                   <h2 className="px-4 pt-4 text-sm font-semibold">Jadwal pembayaran</h2>
-                  <div className="overflow-x-auto p-2">
-                    <table className="w-full text-left text-sm" style={{ minWidth: `${14 + items.length * 7}rem` }}>
+                  <div className="overflow-x-auto overscroll-x-contain p-2">
+                    <table className="w-full text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap" style={{ minWidth: `${14 + items.length * 7}rem` }}>
                       <thead className="text-xs text-slate-600">
                         <tr>
                           <th className="px-2 py-1.5 font-medium">Ke</th><th className="px-2 py-1.5 font-medium">Tanggal</th>
