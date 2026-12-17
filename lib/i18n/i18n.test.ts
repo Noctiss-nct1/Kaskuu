@@ -26,8 +26,8 @@ function usedKeys(): Map<string, string> {
   for (const dir of ["app", "components", "lib"]) {
     for (const file of walk(join(ROOT, dir))) {
       const src = readFileSync(file, "utf8");
-      for (const m of src.matchAll(/(?<![\w.$])t\(\s*(["'])((?:[^"'\\\n]|\\.)*?)\1/g)) keys.set(unescape(m[2]), file);
-      for (const m of src.matchAll(/(?<![\w.$])t\(\s*`([^`$]*)`/g)) keys.set(m[1], file);
+      for (const m of src.matchAll(/(?<![\w.$])tr?\(\s*(["'])((?:[^"'\\\n]|\\.)*?)\1/g)) keys.set(unescape(m[2]), file);
+      for (const m of src.matchAll(/(?<![\w.$])tr?\(\s*`([^`$]*)`/g)) keys.set(m[1], file);
       for (const m of src.matchAll(/<Tx(?:\s[^>]*?)?>\s*\{\s*(["'])((?:[^"'\\\n]|\\.)*?)\1\s*\}\s*<\/Tx>/g)) keys.set(unescape(m[2]), file);
       for (const m of src.matchAll(/pendingText\s*=\s*"([^"]+)"/g)) keys.set(m[1], file);
       for (const m of src.matchAll(/<Tx(?:\s[^>]*?)?>([^<{}]+)<\/Tx>/g)) keys.set(m[1].replace(/\s+/g, " ").trim(), file);

@@ -2,6 +2,7 @@
 export const menu: Record<string, string> = {
   // Menu & navigasi
   "Beranda": "Home",
+  "Halo, {name}": "Hello, {name}",
   "Transaksi": "Transactions",
   "Tinjau": "Review",
   "Laporan": "Reports",

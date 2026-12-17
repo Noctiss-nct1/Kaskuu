@@ -6,9 +6,12 @@ import { SubmitButton } from "@/components/action-form";
 import { regenerateIngestToken } from "@/lib/actions";
 import { getProfile, getSession } from "@/lib/data";
 import { timeAgo } from "@/lib/format";
+import { getLang, getT } from "@/lib/i18n/server";
 import { BANKS } from "@/lib/banks";
 
-export const metadata = { title: "Sumber otomatis" };
+export async function generateMetadata() {
+  return { title: (await getT())("Sumber otomatis") };
+}
 
 const WORKER = `import PostalMime from "postal-mime";
 
@@ -34,6 +37,9 @@ export default {
 export default async function Sumber() {
   const { supabase } = await getSession();
   const profile = await getProfile();
+  const t = await getT();
+  const lang = await getLang();
+  const nowMs = new Date().getTime();
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
@@ -57,51 +63,51 @@ export default async function Sumber() {
   return (
     <div className="space-y-4">
       <header>
-        <Link href="/pengaturan" className="text-sm font-medium text-blue-800">← Pengaturan</Link>
-        <h1 className="text-xl font-bold">Sumber otomatis</h1>
-        <p className="text-sm text-slate-600">Semua jalur masuk ke parser yang sama. Hanya pesan yang yakin yang langsung tercatat.</p>
+        <Link href="/pengaturan" className="text-sm font-medium text-blue-800">{t("← Pengaturan")}</Link>
+        <h1 className="text-xl font-bold">{t("Sumber otomatis")}</h1>
+        <p className="text-sm text-slate-600">{t("Semua jalur masuk ke parser yang sama. Hanya pesan yang yakin yang langsung tercatat.")}</p>
       </header>
 
       <div className="stagger grid items-start gap-4 lg:grid-cols-2">
       <div className="space-y-4">
-      <section className="card space-y-3" aria-label="Status sumber">
-        <h2 className="text-sm font-semibold">Status</h2>
+      <section className="card space-y-3" aria-label={t("Status sumber")}>
+        <h2 className="text-sm font-semibold">{t("Status")}</h2>
         <ul className="divide-y divide-slate-100">
           {channels.map((c) => (
             <li key={c.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
               <div>
-                <p className="font-medium">{c.name}</p>
-                <p className="text-xs text-slate-600">{c.note}</p>
+                <p className="font-medium">{t(c.name)}</p>
+                <p className="text-xs text-slate-600">{t(c.note)}</p>
               </div>
               <div className="shrink-0 text-right text-xs">
                 {c.last ? (
                   <>
-                    <p className="font-semibold text-blue-800">Aktif</p>
-                    <p className="text-slate-600">Terakhir {timeAgo(c.last)}</p>
+                    <p className="font-semibold text-blue-800">{t("Aktif")}</p>
+                    <p className="text-slate-600">{t("Terakhir {when}", { when: timeAgo(c.last, nowMs, lang) })}</p>
                   </>
                 ) : (
-                  <p className="font-medium text-slate-600">Belum ada pesan masuk</p>
+                  <p className="font-medium text-slate-600">{t("Belum ada pesan masuk")}</p>
                 )}
-                {c.unread > 0 && <p className="font-medium text-amber-800">{c.unread} tidak terbaca</p>}
+                {c.unread > 0 && <p className="font-medium text-amber-800">{t("{n} tidak terbaca", { n: c.unread })}</p>}
               </div>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="card space-y-3" aria-label="Tempel teks">
-        <h2 className="text-sm font-semibold">Tempel teks notifikasi</h2>
+      <section className="card space-y-3" aria-label={t("Tempel teks")}>
+        <h2 className="text-sm font-semibold">{t("Tempel teks notifikasi")}</h2>
         <PasteText />
       </section>
 
-      <section className="card space-y-3" aria-label="Alamat penerima pribadi">
-        <h2 className="text-sm font-semibold">Alamat penerima pribadi</h2>
+      <section className="card space-y-3" aria-label={t("Alamat penerima pribadi")}>
+        <h2 className="text-sm font-semibold">{t("Alamat penerima pribadi")}</h2>
         <p className="text-sm text-slate-600">
-          Alamat ini rahasia: siapa pun yang memilikinya bisa mengirim data ke akunmu. Bila bocor, putuskan dan buat yang baru.
+          {t("Alamat ini rahasia: siapa pun yang memilikinya bisa mengirim data ke akunmu. Bila bocor, putuskan dan buat yang baru.")}
         </p>
-        <CopyField label="Alamat penerima (HTTPS POST)" value={endpoint} />
+        <CopyField label={t("Alamat penerima (HTTPS POST)")} value={endpoint} />
         <form action={regenerateIngestToken}>
-          <SubmitButton className="btn-danger btn-sm" pendingText="…">Putuskan &amp; buat alamat baru</SubmitButton>
+          <SubmitButton className="btn-danger btn-sm" pendingText="…">{t("Putuskan & buat alamat baru")}</SubmitButton>
         </form>
       </section>
 

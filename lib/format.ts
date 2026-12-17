@@ -14,6 +14,8 @@ const MONTHS_LONG_EN = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+const DAYS_LONG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const DAYS_LONG_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAYS_SHORT_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const nf = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
@@ -92,6 +94,13 @@ export function fmtDay(d: Date | string, lang: Lang = "id"): string {
   const w = localParts(d);
   if (lang === "en") return `${DAYS_SHORT_EN[w.dow]}, ${MONTHS_SHORT_EN[w.m - 1]} ${w.d}, ${w.y}`;
   return `${DAYS_SHORT[w.dow]}, ${w.d} ${MONTHS_SHORT[w.m - 1]} ${w.y}`;
+}
+
+/** "Kamis, 17 Desember 2026" (Inggris: "Thursday, December 17, 2026") */
+export function fmtFullDay(d: Date | string, lang: Lang = "id"): string {
+  const w = localParts(d);
+  if (lang === "en") return `${DAYS_LONG_EN[w.dow]}, ${MONTHS_LONG_EN[w.m - 1]} ${w.d}, ${w.y}`;
+  return `${DAYS_LONG[w.dow]}, ${w.d} ${MONTHS_LONG[w.m - 1]} ${w.y}`;
 }
 
 /** "14 Des 2026" (Inggris: "Dec 14, 2026") */

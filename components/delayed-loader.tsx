@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useT } from "@/components/lang-provider";
 
 // Aturan pemuatan:
 //   Menu yang BELUM pernah dibuka → kerangka (skeleton) langsung tampil
@@ -46,9 +47,10 @@ function Row() {
 }
 
 function Skeleton({ variant }: { variant: Variant }) {
+  const t = useT();
   return (
-    <div role="status" aria-busy="true" aria-label="Memuat halaman" className="anim-fade space-y-4">
-      <span className="sr-only">Memuat…</span>
+    <div role="status" aria-busy="true" aria-label={t("Memuat halaman")} className="anim-fade space-y-4">
+      <span className="sr-only">{t("Memuat…")}</span>
       <div className="space-y-2">
         <Sk className="h-3 w-24" />
         <Sk className="h-6 w-40" />
@@ -114,11 +116,12 @@ function Skeleton({ variant }: { variant: Variant }) {
 }
 
 function Spinner() {
+  const t = useT();
   return (
     <div role="status" aria-live="polite" className="anim-fade grid min-h-[60vh] place-items-center">
       <div className="flex flex-col items-center gap-3">
         <span className="size-11 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" aria-hidden="true" />
-        <p className="text-sm font-medium text-slate-600">Memuat… hampir selesai</p>
+        <p className="text-sm font-medium text-slate-600">{t("Memuat… hampir selesai")}</p>
       </div>
     </div>
   );

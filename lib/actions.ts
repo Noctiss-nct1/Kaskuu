@@ -6,6 +6,7 @@ import { parseAccountNumber, parsePhoneNumber } from "./account-number";
 import { encryptText } from "./crypto";
 import { getSession } from "./data";
 import { dayKey, fromLocalInput } from "./format";
+import { getT } from "./i18n/server";
 import { parseInstallment, parseRupiah, summarize, type InstallmentRow } from "./installments";
 import { checkAllocation } from "./installment-plan";
 import { PROVIDER_BY_KEY, isSafeLogoData } from "./providers";
@@ -63,6 +64,7 @@ async function learnAccount(accountId: string, last4: string | null, bank: strin
 
 /** Tambah (tanpa id) atau ubah (dengan id) transaksi. Mengubah transaksi "perlu ditinjau" sekaligus menyetujuinya. */
 export async function saveTransaction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
 
   const id = str(fd, "id");
@@ -76,10 +78,10 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
   const merchant = str(fd, "merchant").slice(0, 120) || null;
   const note = str(fd, "note").slice(0, 300) || null;
 
-  if (type !== "masuk" && type !== "keluar") return fail("Pilih pemasukan atau pengeluaran.");
-  if (!amount) return fail("Jumlah harus lebih dari 0.");
-  if (!isUuid(accountId)) return fail("Pilih akun.");
-  if (!when) return fail("Tanggal tidak valid.");
+  if (type !== "masuk" && type !== "keluar") return fail(tr("Pilih pemasukan atau pengeluaran."));
+  if (!amount) return fail(tr("Jumlah harus lebih dari 0."));
+  if (!isUuid(accountId)) return fail(tr("Pilih akun."));
+  if (!when) return fail(tr("Tanggal tidak valid."));
 
   if (categoryId) {
     const { data: c } = await supabase.from("categories").select("type").eq("id", categoryId).maybeSingle();
@@ -90,17 +92,17 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
 
   if (id) {
     const { data: old } = await supabase.from("transactions").select("*").eq("id", id).single();
-    if (!old) return fail("Transaksi tidak ditemukan.");
-    if (old.kind === "transfer") return fail("Transfer tidak bisa diubah. Hapus lalu buat transfer baru.");
+    if (!old) return fail(tr("Transaksi tidak ditemukan."));
+    if (old.kind === "transfer") return fail(tr("Transfer tidak bisa diubah. Hapus lalu buat transfer baru."));
     const { error } = await supabase.from("transactions").update({ ...fields, status: "tercatat" }).eq("id", id);
-    if (error) return fail("Gagal menyimpan: " + error.message);
+    if (error) return fail(tr("Gagal menyimpan: {detail}", { detail: error.message }));
     if (old.source !== "manual" && categoryId && categoryId !== old.category_id) await learnRule(merchant, categoryId);
     if (old.source !== "manual") await learnAccount(accountId, old.source_last4, old.bank_key);
   } else {
     const { error } = await supabase
       .from("transactions")
       .insert({ ...fields, user_id: user.id, status: "tercatat", source: "manual" });
-    if (error) return fail("Gagal menyimpan: " + error.message);
+    if (error) return fail(tr("Gagal menyimpan: {detail}", { detail: error.message }));
   }
 
   refresh();
@@ -123,21 +125,22 @@ export async function deleteTransaction(fd: FormData): Promise<void> {
 
 /** Pindahkan uang antar dompet. Dicatat sebagai dua baris berpasangan; bukan pemasukan atau pengeluaran. */
 export async function saveTransfer(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const from = str(fd, "from_id");
   const to = str(fd, "to_id");
   const check = checkTransfer(isUuid(from) ? from : "", isUuid(to) ? to : "", str(fd, "amount"));
-  if (!check.ok) return fail(check.error);
+  if (!check.ok) return fail(tr(check.error));
   const rawWhen = str(fd, "occurred_at");
   const when = rawWhen ? fromLocalInput(rawWhen) : new Date().toISOString();
-  if (!when) return fail("Tanggal tidak valid.");
+  if (!when) return fail(tr("Tanggal tidak valid."));
   const note = str(fd, "note").slice(0, 300) || null;
 
   const { data: accs } = await supabase.from("accounts").select("id,name,archived").in("id", [from, to]);
   const src = accs?.find((a) => a.id === from);
   const dst = accs?.find((a) => a.id === to);
-  if (!src || !dst) return fail("Dompet tidak ditemukan.");
-  if (src.archived || dst.archived) return fail("Dompet yang diarsipkan tidak bisa dipakai untuk transfer.");
+  if (!src || !dst) return fail(tr("Dompet tidak ditemukan."));
+  if (src.archived || dst.archived) return fail(tr("Dompet yang diarsipkan tidak bisa dipakai untuk transfer."));
 
   const transferId = crypto.randomUUID();
   const base = {
@@ -149,25 +152,26 @@ export async function saveTransfer(_: ActionState, fd: FormData): Promise<Action
     { ...base, account_id: to, type: "masuk", merchant: `Transfer dari ${src.name}`.slice(0, 120) },
   ]);
   if (error) {
-    return fail(isMissingKind(error.message) ? "Fitur transfer butuh pembaruan database (SQL Tahap 2) yang belum dijalankan." : "Gagal menyimpan transfer: " + error.message);
+    return fail(isMissingKind(error.message) ? tr("Fitur transfer butuh pembaruan database (SQL Tahap 2) yang belum dijalankan.") : tr("Gagal menyimpan transfer: {detail}", { detail: error.message }));
   }
   refresh();
-  return { ok: true, message: `Transfer ${dst.name} berhasil dicatat.` };
+  return { ok: true, message: tr("Transfer {name} berhasil dicatat.", { name: dst.name }) };
 }
 
 /** Setujui transaksi otomatis dari antrean tinjauan. */
 export async function approveTransaction(fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase } = await getSession();
   const id = str(fd, "id");
   const chosenAccount = str(fd, "account_id");
   const chosenCategory = str(fd, "category_id") || null;
-  if (!isUuid(id)) return fail("Transaksi tidak valid.");
+  if (!isUuid(id)) return fail(tr("Transaksi tidak valid."));
 
   const { data: t } = await supabase.from("transactions").select("*").eq("id", id).single();
-  if (!t) return fail("Transaksi tidak ditemukan.");
+  if (!t) return fail(tr("Transaksi tidak ditemukan."));
 
   const accountId = isUuid(chosenAccount) ? chosenAccount : t.account_id;
-  if (!accountId) return fail("Pilih akun dulu sebelum menyetujui.");
+  if (!accountId) return fail(tr("Pilih akun dulu sebelum menyetujui."));
 
   let categoryId = chosenCategory;
   if (categoryId) {
@@ -179,7 +183,7 @@ export async function approveTransaction(fd: FormData): Promise<ActionState> {
     .from("transactions")
     .update({ status: "tercatat", account_id: accountId, category_id: categoryId })
     .eq("id", id);
-  if (error) return fail("Gagal menyetujui: " + error.message);
+  if (error) return fail(tr("Gagal menyetujui: {detail}", { detail: error.message }));
 
   await learnAccount(accountId, t.source_last4, t.bank_key);
   if (categoryId && categoryId !== t.category_id) await learnRule(t.merchant, categoryId);
@@ -189,9 +193,10 @@ export async function approveTransaction(fd: FormData): Promise<ActionState> {
 }
 
 export async function ignoreTransaction(fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase } = await getSession();
   const id = str(fd, "id");
-  if (!isUuid(id)) return fail("Transaksi tidak valid.");
+  if (!isUuid(id)) return fail(tr("Transaksi tidak valid."));
   const { error } = await supabase.from("transactions").update({ status: "diabaikan" }).eq("id", id);
   if (error) return fail(error.message);
   refresh();
@@ -201,6 +206,7 @@ export async function ignoreTransaction(fd: FormData): Promise<ActionState> {
 // ───────────────────────── Akun ─────────────────────────
 
 export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const id = str(fd, "id");
   const name = str(fd, "name").slice(0, 60);
@@ -213,13 +219,13 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
   const wasFund = str(fd, "was_fund") === "1";
   const opening = str(fd, "opening_balance").replace(/[.\s]/g, "");
 
-  if (!name) return fail("Nama akun wajib diisi.");
-  if (!["bank", "ewallet", "tunai"].includes(kind)) return fail("Jenis akun tidak valid.");
+  if (!name) return fail(tr("Nama akun wajib diisi."));
+  if (!["bank", "ewallet", "tunai"].includes(kind)) return fail(tr("Jenis akun tidak valid."));
   const parsed = number && kind === "bank" ? parseAccountNumber(number) : number && kind === "ewallet" ? parsePhoneNumber(number) : null;
-  if (parsed && !parsed.ok) return fail(parsed.error);
-  if (bank && !["bca", "mandiri"].includes(bank)) return fail("Bank tidak valid.");
-  if (wallet && !["ovo", "gopay", "shopeepay", "dana"].includes(wallet)) return fail("E-wallet tidak valid.");
-  if (opening && !/^-?\d{1,13}$/.test(opening)) return fail("Saldo awal harus berupa angka.");
+  if (parsed && !parsed.ok) return fail(tr(parsed.error));
+  if (bank && !["bca", "mandiri"].includes(bank)) return fail(tr("Bank tidak valid."));
+  if (wallet && !["ovo", "gopay", "shopeepay", "dana"].includes(wallet)) return fail(tr("E-wallet tidak valid."));
+  if (opening && !/^-?\d{1,13}$/.test(opening)) return fail(tr("Saldo awal harus berupa angka."));
 
   const row: Record<string, unknown> = {
     name, kind,
@@ -250,7 +256,7 @@ export async function saveAccount(_: ActionState, fd: FormData): Promise<ActionS
   const { error } = id
     ? await supabase.from("accounts").update(row).eq("id", id)
     : await supabase.from("accounts").insert({ ...row, user_id: user.id });
-  if (error) return fail("Gagal menyimpan akun: " + error.message);
+  if (error) return fail(tr("Gagal menyimpan akun: {detail}", { detail: error.message }));
   refresh();
   return { ok: true };
 }
@@ -263,12 +269,13 @@ export async function setAccountArchived(fd: FormData): Promise<void> {
 }
 
 export async function deleteAccount(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase } = await getSession();
   const id = str(fd, "id");
-  if (!isUuid(id)) return fail("Akun tidak valid.");
+  if (!isUuid(id)) return fail(tr("Akun tidak valid."));
   const { error } = await supabase.from("accounts").delete().eq("id", id);
   if (error) {
-    return fail(error.code === "23503" ? "Akun masih punya transaksi. Arsipkan saja, atau hapus transaksinya dulu." : error.message);
+    return fail(error.code === "23503" ? tr("Akun masih punya transaksi. Arsipkan saja, atau hapus transaksinya dulu.") : error.message);
   }
   refresh();
   return { ok: true };
@@ -277,18 +284,19 @@ export async function deleteAccount(_: ActionState, fd: FormData): Promise<Actio
 // ───────────────────────── Kategori, aturan, anggaran ─────────────────────────
 
 export async function saveCategory(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const id = str(fd, "id");
   const name = str(fd, "name").slice(0, 40);
   const icon = str(fd, "icon").slice(0, 8) || "🏷️";
   const type = str(fd, "type");
-  if (!name) return fail("Nama kategori wajib diisi.");
-  if (type !== "masuk" && type !== "keluar") return fail("Tipe tidak valid.");
+  if (!name) return fail(tr("Nama kategori wajib diisi."));
+  if (type !== "masuk" && type !== "keluar") return fail(tr("Tipe tidak valid."));
 
   const { error } = id
     ? await supabase.from("categories").update({ name, icon }).eq("id", id)
     : await supabase.from("categories").insert({ user_id: user.id, name, icon, type });
-  if (error) return fail(error.code === "23505" ? "Kategori dengan nama itu sudah ada." : error.message);
+  if (error) return fail(error.code === "23505" ? tr("Kategori dengan nama itu sudah ada.") : error.message);
   refresh();
   return { ok: true };
 }
@@ -301,11 +309,12 @@ export async function deleteCategory(fd: FormData): Promise<void> {
 }
 
 export async function saveRule(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const pattern = str(fd, "pattern").toLowerCase().slice(0, 80);
   const categoryId = str(fd, "category_id");
-  if (pattern.length < 2) return fail("Pola merchant minimal 2 huruf.");
-  if (!isUuid(categoryId)) return fail("Pilih kategori.");
+  if (pattern.length < 2) return fail(tr("Pola merchant minimal 2 huruf."));
+  if (!isUuid(categoryId)) return fail(tr("Pilih kategori."));
   const { error } = await supabase.from("rules").upsert({ user_id: user.id, pattern, category_id: categoryId }, { onConflict: "user_id,pattern" });
   if (error) return fail(error.message);
   refresh();
@@ -320,11 +329,12 @@ export async function deleteRule(fd: FormData): Promise<void> {
 }
 
 export async function saveBudget(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const categoryId = str(fd, "category_id");
   const limit = parseAmountInput(str(fd, "monthly_limit").replace(/[.\s]/g, ""));
-  if (!isUuid(categoryId)) return fail("Pilih kategori.");
-  if (!limit) return fail("Batas harus lebih dari 0.");
+  if (!isUuid(categoryId)) return fail(tr("Pilih kategori."));
+  if (!limit) return fail(tr("Batas harus lebih dari 0."));
   const { error } = await supabase
     .from("budgets")
     .upsert({ user_id: user.id, category_id: categoryId, monthly_limit: limit }, { onConflict: "user_id,category_id" });
@@ -344,15 +354,16 @@ export async function deleteBudget(fd: FormData): Promise<void> {
 
 /** Tempel / bagikan teks notifikasi atau SMS bank (jalur "share"). */
 export async function submitSharedText(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { user } = await getSession();
   const text = str(fd, "text");
-  if (text.length < 10) return fail("Tempel teks notifikasi atau email bank terlebih dulu.");
+  if (text.length < 10) return fail(tr("Tempel teks notifikasi atau email bank terlebih dulu."));
   try {
     const out = await ingestMessage(createAdminClient(), user.id, { channel: "share", text });
     refresh();
-    return { ok: true, status: out.status, message: out.message };
+    return { ok: true, status: out.status, message: tr(out.message) };
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "Gagal memproses teks.");
+    return fail(e instanceof Error ? e.message : tr("Gagal memproses teks."));
   }
 }
 
@@ -381,10 +392,11 @@ export async function deleteAllRawTexts(): Promise<void> {
 
 /** Hapus seluruh akun dan data. Pengguna wajib mengetik HAPUS. */
 export async function deleteEverything(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { user } = await getSession();
-  if (str(fd, "confirm") !== "HAPUS") return fail("Ketik HAPUS (huruf besar) untuk mengonfirmasi.");
+  if (str(fd, "confirm") !== "HAPUS") return fail(tr("Ketik HAPUS (huruf besar) untuk mengonfirmasi."));
   const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
-  if (error) return fail("Gagal menghapus: " + error.message);
+  if (error) return fail(tr("Gagal menghapus: {detail}", { detail: error.message }));
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
@@ -400,15 +412,17 @@ export async function signOut(): Promise<void> {
 
 const missingTable = (m: string) => /relation|table|schema cache|does not exist/i.test(m);
 const TABLE_HINT = "Fitur Cicilan butuh pembaruan database (SQL Tahap 3) yang belum dijalankan.";
+// Pesan di atas diterjemahkan lewat tr(TABLE_HINT) di tiap pemakaian.
 
 /** Tambah (tanpa id) atau ubah (dengan id) cicilan. */
 export async function saveInstallment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const id = str(fd, "id");
   const fields: Record<string, string> = {};
   for (const [k, v] of fd.entries()) if (typeof v === "string") fields[k] = v;
   const parsed = parseInstallment(fields);
-  if (!parsed.ok) return fail(parsed.error);
+  if (!parsed.ok) return fail(tr(parsed.error));
 
   // Penyedia: bawaan ("b:kunci"), buatan sendiri ("c:id"), atau baru ("new").
   const choice = str(fd, "provider");
@@ -416,26 +430,26 @@ export async function saveInstallment(_: ActionState, fd: FormData): Promise<Act
   let providerId: string | null = null;
   if (choice.startsWith("b:")) {
     providerKey = choice.slice(2);
-    if (!PROVIDER_BY_KEY.has(providerKey)) return fail("Penyedia tidak dikenal.");
+    if (!PROVIDER_BY_KEY.has(providerKey)) return fail(tr("Penyedia tidak dikenal."));
   } else if (choice.startsWith("c:")) {
     providerId = choice.slice(2);
-    if (!isUuid(providerId)) return fail("Penyedia tidak valid.");
+    if (!isUuid(providerId)) return fail(tr("Penyedia tidak valid."));
   } else if (choice === "new") {
     const name = str(fd, "new_name").slice(0, 40);
     const color = str(fd, "new_color");
     const logo = str(fd, "new_logo");
-    if (!name) return fail("Isi nama penyedia.");
-    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return fail("Warna penyedia tidak valid.");
-    if (logo && !isSafeLogoData(logo)) return fail("Logo tidak valid atau terlalu besar.");
+    if (!name) return fail(tr("Isi nama penyedia."));
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return fail(tr("Warna penyedia tidak valid."));
+    if (logo && !isSafeLogoData(logo)) return fail(tr("Logo tidak valid atau terlalu besar."));
     const { data: prov, error } = await supabase
       .from("installment_providers")
       .upsert({ user_id: user.id, name, color, logo_data: logo || null }, { onConflict: "user_id,name" })
       .select("id")
       .single();
-    if (error || !prov) return fail(error && missingTable(error.message) ? TABLE_HINT : "Gagal menyimpan penyedia: " + (error?.message ?? ""));
+    if (error || !prov) return fail(error && missingTable(error.message) ? tr(TABLE_HINT) : tr("Gagal menyimpan penyedia: {detail}", { detail: error?.message ?? "" }));
     providerId = prov.id;
   } else {
-    return fail("Pilih penyedia cicilan.");
+    return fail(tr("Pilih penyedia cicilan."));
   }
 
   const accountId = str(fd, "account_id");
@@ -448,9 +462,9 @@ export async function saveInstallment(_: ActionState, fd: FormData): Promise<Act
   const { error } = id
     ? await supabase.from("installments").update(row).eq("id", id)
     : await supabase.from("installments").insert({ ...row, user_id: user.id });
-  if (error) return fail(missingTable(error.message) ? TABLE_HINT : "Gagal menyimpan cicilan: " + error.message);
+  if (error) return fail(missingTable(error.message) ? tr(TABLE_HINT) : tr("Gagal menyimpan cicilan: {detail}", { detail: error.message }));
   refresh();
-  return { ok: true, message: id ? "Perubahan disimpan." : "Cicilan ditambahkan." };
+  return { ok: true, message: id ? tr("Perubahan disimpan.") : tr("Cicilan ditambahkan.") };
 }
 
 export async function deleteInstallment(fd: FormData): Promise<void> {
@@ -477,16 +491,17 @@ async function cicilanCategoryId(): Promise<string | null> {
  * atau "catat" (hanya mencatat pembayaran, tanpa transaksi).
  */
 export async function payInstallment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const instId = str(fd, "installment_id");
   const mode = str(fd, "mode");
   const note = str(fd, "note").slice(0, 300) || null;
-  if (!isUuid(instId)) return fail("Cicilan tidak valid.");
-  if (!["dana", "tautkan", "catat"].includes(mode)) return fail("Pilih cara pembayaran.");
+  if (!isUuid(instId)) return fail(tr("Cicilan tidak valid."));
+  if (!["dana", "tautkan", "catat"].includes(mode)) return fail(tr("Pilih cara pembayaran."));
 
   const { data: inst, error: ie } = await supabase.from("installments").select("*").eq("id", instId).maybeSingle();
-  if (ie) return fail(missingTable(ie.message) ? TABLE_HINT : ie.message);
-  if (!inst) return fail("Cicilan tidak ditemukan.");
+  if (ie) return fail(missingTable(ie.message) ? tr(TABLE_HINT) : ie.message);
+  if (!inst) return fail(tr("Cicilan tidak ditemukan."));
 
   let amount = parseRupiah(str(fd, "amount"));
   let paidAt = fromLocalInput(str(fd, "paid_at"));
@@ -494,30 +509,30 @@ export async function payInstallment(_: ActionState, fd: FormData): Promise<Acti
 
   if (mode === "tautkan") {
     const tid = str(fd, "txn_id");
-    if (!isUuid(tid)) return fail("Pilih transaksi yang akan ditautkan.");
+    if (!isUuid(tid)) return fail(tr("Pilih transaksi yang akan ditautkan."));
     const { data: t } = await supabase.from("transactions").select("id,amount,occurred_at,type,status").eq("id", tid).maybeSingle();
-    if (!t || t.type !== "keluar" || t.status !== "tercatat") return fail("Transaksi harus berupa pengeluaran yang sudah tercatat.");
+    if (!t || t.type !== "keluar" || t.status !== "tercatat") return fail(tr("Transaksi harus berupa pengeluaran yang sudah tercatat."));
     const { count } = await supabase.from("installment_payments").select("id", { count: "exact", head: true }).eq("transaction_id", tid);
-    if (count) return fail("Transaksi itu sudah ditautkan ke pembayaran cicilan.");
+    if (count) return fail(tr("Transaksi itu sudah ditautkan ke pembayaran cicilan."));
     amount = Number(t.amount);
     paidAt = t.occurred_at;
     txnId = t.id;
   }
 
-  if (!amount) return fail("Jumlah harus lebih dari 0.");
-  if (!paidAt) return fail("Tanggal tidak valid.");
+  if (!amount) return fail(tr("Jumlah harus lebih dari 0."));
+  if (!paidAt) return fail(tr("Tanggal tidak valid."));
 
   // Jangan melebihi sisa cicilan.
   const { data: prior } = await supabase.from("installment_payments").select("amount").eq("installment_id", instId);
   const paidSoFar = (prior ?? []).reduce((s, p) => s + Number(p.amount), 0);
   const left = summarize(inst as InstallmentRow, paidSoFar, dayKey(new Date())).remaining;
-  if (left <= 0) return fail("Cicilan ini sudah lunas.");
-  if (amount > left) return fail(`Jumlah melebihi sisa cicilan (Rp ${left.toLocaleString("id-ID")}).`);
+  if (left <= 0) return fail(tr("Cicilan ini sudah lunas."));
+  if (amount > left) return fail(tr("Jumlah melebihi sisa cicilan (Rp {amount}).", { amount: left.toLocaleString("id-ID") }));
 
   let created = false;
   if (mode === "dana") {
     const accountId = str(fd, "account_id");
-    if (!isUuid(accountId)) return fail("Pilih dompet pembayar.");
+    if (!isUuid(accountId)) return fail(tr("Pilih dompet pembayar."));
     const categoryId = await cicilanCategoryId();
     const { data: t, error } = await supabase
       .from("transactions")
@@ -528,7 +543,7 @@ export async function payInstallment(_: ActionState, fd: FormData): Promise<Acti
       })
       .select("id")
       .single();
-    if (error || !t) return fail("Gagal mencatat pengeluaran: " + (error?.message ?? ""));
+    if (error || !t) return fail(tr("Gagal mencatat pengeluaran: {detail}", { detail: (error?.message ?? "") }));
     txnId = t.id;
     created = true;
   }
@@ -538,10 +553,10 @@ export async function payInstallment(_: ActionState, fd: FormData): Promise<Acti
     .insert({ user_id: user.id, installment_id: instId, amount, paid_at: paidAt, transaction_id: txnId, txn_created: created, note });
   if (error) {
     if (created && txnId) await supabase.from("transactions").delete().eq("id", txnId);
-    return fail("Gagal mencatat pembayaran: " + error.message);
+    return fail(tr("Gagal mencatat pembayaran: {detail}", { detail: error.message }));
   }
   refresh();
-  return { ok: true, message: "Pembayaran dicatat." };
+  return { ok: true, message: tr("Pembayaran dicatat.") };
 }
 
 /** Hapus catatan pembayaran. Pengeluaran yang dibuat oleh pembayaran itu ikut dihapus; transaksi yang hanya ditautkan tetap ada. */
@@ -557,13 +572,14 @@ export async function deletePayment(fd: FormData): Promise<void> {
 
 /** Simpan dana yang disisihkan per periode, mode pengalihan, dan alokasi tiap cicilan fleksibel. */
 export async function saveAllocation(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const period = str(fd, "period");
   const redistribute = str(fd, "redistribute");
-  if (!["hari", "minggu", "bulan"].includes(period)) return fail("Pilih periode: hari, minggu, atau bulan.");
-  if (!["off", "kecil", "besar"].includes(redistribute)) return fail("Pilihan pengalihan tidak valid.");
+  if (!["hari", "minggu", "bulan"].includes(period)) return fail(tr("Pilih periode: hari, minggu, atau bulan."));
+  if (!["off", "kecil", "besar"].includes(redistribute)) return fail(tr("Pilihan pengalihan tidak valid."));
   const total = parseRupiah(str(fd, "total"), true);
-  if (total === null) return fail("Dana yang disisihkan tidak valid.");
+  if (total === null) return fail(tr("Dana yang disisihkan tidak valid."));
 
   const allocations: { id: string; amount: number }[] = [];
   for (const [k, v] of fd.entries()) {
@@ -571,24 +587,24 @@ export async function saveAllocation(_: ActionState, fd: FormData): Promise<Acti
     const id = k.slice(6);
     if (!isUuid(id)) continue;
     const amount = v.trim() === "" ? 0 : parseRupiah(v, true);
-    if (amount === null) return fail("Alokasi harus berupa angka rupiah.");
+    if (amount === null) return fail(tr("Alokasi harus berupa angka rupiah."));
     allocations.push({ id, amount });
   }
   const check = checkAllocation(total, allocations.map((a) => a.amount));
-  if (!check.ok) return fail(check.error);
+  if (!check.ok) return fail(tr(check.error));
 
   const { error } = await supabase
     .from("profiles")
     .update({ alloc_period: period, alloc_total: total, alloc_redistribute: redistribute })
     .eq("id", user.id);
-  if (error) return fail(/column|schema cache/i.test(error.message) ? "Fitur ini butuh pembaruan database (SQL Tahap 5) yang belum dijalankan." : error.message);
+  if (error) return fail(/column|schema cache/i.test(error.message) ? tr("Fitur ini butuh pembaruan database (SQL Tahap 5) yang belum dijalankan.") : error.message);
 
   for (const a of allocations) {
     const { error: e } = await supabase.from("installments").update({ allocation: a.amount }).eq("id", a.id);
-    if (e) return fail("Gagal menyimpan alokasi: " + e.message);
+    if (e) return fail(tr("Gagal menyimpan alokasi: {detail}", { detail: e.message }));
   }
   refresh();
-  return { ok: true, message: "Alokasi disimpan." };
+  return { ok: true, message: tr("Alokasi disimpan.") };
 }
 
 // ───────────────────────── Notifikasi push ─────────────────────────
@@ -597,34 +613,37 @@ const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 
 /** Simpan langganan push perangkat ini untuk pengguna yang sedang login. */
 export async function savePushSubscription(input: { endpoint: string; p256dh: string; auth: string }): Promise<ActionState> {
+  const tr = await getT();
   const { user } = await getSession();
   const { endpoint, p256dh, auth } = input ?? {};
-  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string") return fail("Data langganan tidak lengkap.");
-  if (endpoint.length > 2048 || !/^https:\/\//.test(endpoint)) return fail("Alamat langganan tidak valid.");
-  if (!B64URL.test(p256dh) || p256dh.length > 200 || !B64URL.test(auth) || auth.length > 100) return fail("Kunci langganan tidak valid.");
+  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string") return fail(tr("Data langganan tidak lengkap."));
+  if (endpoint.length > 2048 || !/^https:\/\//.test(endpoint)) return fail(tr("Alamat langganan tidak valid."));
+  if (!B64URL.test(p256dh) || p256dh.length > 200 || !B64URL.test(auth) || auth.length > 100) return fail(tr("Kunci langganan tidak valid."));
 
   // Klien service role: satu endpoint = satu perangkat, jadi bila perangkat berpindah akun, barisnya ikut berpindah.
   const { error } = await createAdminClient().from("push_subscriptions").upsert(
     { user_id: user.id, endpoint, p256dh, auth },
     { onConflict: "endpoint" },
   );
-  if (error) return fail(missingTable(error.message) ? "Notifikasi butuh pembaruan database (SQL push) yang belum dijalankan." : "Gagal menyimpan: " + error.message);
+  if (error) return fail(missingTable(error.message) ? tr("Notifikasi butuh pembaruan database (SQL push) yang belum dijalankan.") : tr("Gagal menyimpan: {detail}", { detail: error.message }));
   return { ok: true };
 }
 
 /** Berhenti menerima notifikasi di perangkat ini. */
 export async function removePushSubscription(endpoint: string): Promise<ActionState> {
+  const tr = await getT();
   const { supabase } = await getSession();
-  if (typeof endpoint !== "string" || endpoint.length > 2048) return fail("Alamat langganan tidak valid.");
+  if (typeof endpoint !== "string" || endpoint.length > 2048) return fail(tr("Alamat langganan tidak valid."));
   const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
-  if (error) return fail("Gagal menghapus: " + error.message);
+  if (error) return fail(tr("Gagal menghapus: {detail}", { detail: error.message }));
   return { ok: true };
 }
 
 /** Kirim notifikasi contoh ke semua perangkat milik pengguna ini. */
 export async function sendTestPush(): Promise<ActionState> {
+  const tr = await getT();
   const { user } = await getSession();
-  if (!pushConfigured()) return fail("Kunci notifikasi (VAPID) belum diisi di server.");
+  if (!pushConfigured()) return fail(tr("Kunci notifikasi (VAPID) belum diisi di server."));
   let r;
   try {
     r = await sendToUser(createAdminClient(), user.id, {
@@ -635,57 +654,59 @@ export async function sendTestPush(): Promise<ActionState> {
     });
   } catch (e) {
     // Paling sering: format kunci VAPID salah (terpotong, ada tanda kutip/spasi).
-    return fail(`Server gagal menyiapkan pengiriman: ${e instanceof Error ? e.message : "kesalahan tak dikenal"}. Periksa VAPID_PRIVATE_KEY dan NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel (tanpa kutip/spasi), lalu Redeploy.`);
+    return fail(tr("Server gagal menyiapkan pengiriman: {detail}. Periksa VAPID_PRIVATE_KEY dan NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel (tanpa kutip/spasi), lalu Redeploy.", { detail: e instanceof Error ? e.message : tr("kesalahan tak dikenal") }));
   }
   if (r.sent === 0) {
     return fail(
       r.failed > 0
-        ? `Pengiriman gagal (${r.lastError ?? "tanpa keterangan"}). Kode 401/403 biasanya berarti VAPID_PRIVATE_KEY di server tidak cocok dengan kunci publiknya.`
+        ? tr("Pengiriman gagal ({detail}). Kode 401/403 biasanya berarti VAPID_PRIVATE_KEY di server tidak cocok dengan kunci publiknya.", { detail: r.lastError ?? tr("tanpa keterangan") })
         : r.removed > 0
-          ? "Langganan perangkat ini sudah tidak berlaku dan dihapus. Matikan lalu aktifkan notifikasi lagi."
-          : "Belum ada perangkat yang berlangganan.",
+          ? tr("Langganan perangkat ini sudah tidak berlaku dan dihapus. Matikan lalu aktifkan notifikasi lagi.")
+          : tr("Belum ada perangkat yang berlangganan."),
     );
   }
-  return { ok: true, message: `Terkirim ke ${r.sent} perangkat.` };
+  return { ok: true, message: tr("Terkirim ke {n} perangkat.", { n: r.sent }) };
 }
 
 // ───────────────────────── Profil & keamanan ─────────────────────────
 
 /** Simpan nama tampilan dan nomor HP (opsional). */
 export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase, user } = await getSession();
   const name = str(fd, "name").replace(/\s+/g, " ");
   const phoneRaw = str(fd, "phone");
-  if (name.length < 2) return fail("Nama minimal 2 huruf.");
-  if (name.length > 60) return fail("Nama maksimal 60 karakter.");
+  if (name.length < 2) return fail(tr("Nama minimal 2 huruf."));
+  if (name.length > 60) return fail(tr("Nama maksimal 60 karakter."));
   let phone: string | null = null;
   if (phoneRaw) {
     const p = parsePhoneNumber(phoneRaw);
-    if (!p.ok) return fail(p.error);
+    if (!p.ok) return fail(tr(p.error));
     phone = p.digits;
   }
   const { error } = await supabase.from("profiles").update({ full_name: name, phone }).eq("id", user.id);
-  if (error) return fail(/column|schema cache|does not exist/i.test(error.message) ? "Profil butuh pembaruan database (SQL Profil) yang belum dijalankan." : "Gagal menyimpan: " + error.message);
+  if (error) return fail(/column|schema cache|does not exist/i.test(error.message) ? tr("Profil butuh pembaruan database (SQL Profil) yang belum dijalankan.") : tr("Gagal menyimpan: {detail}", { detail: error.message }));
   refresh();
-  return { ok: true, message: "Profil disimpan." };
+  return { ok: true, message: tr("Profil disimpan.") };
 }
 
 /** Ganti PIN (kata sandi). Akun Google yang belum punya PIN memakai ini untuk membuatnya. */
 export async function changePin(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
   const { supabase } = await getSession();
   const pin = typeof fd.get("pin") === "string" ? (fd.get("pin") as string) : "";
   const pin2 = typeof fd.get("pin2") === "string" ? (fd.get("pin2") as string) : "";
-  if (pin.length < 6) return fail("PIN minimal 6 karakter.");
-  if (pin.length > 72) return fail("PIN maksimal 72 karakter.");
-  if (pin !== pin2) return fail("PIN baru dan ulangannya tidak sama.");
+  if (pin.length < 6) return fail(tr("PIN minimal 6 karakter."));
+  if (pin.length > 72) return fail(tr("PIN maksimal 72 karakter."));
+  if (pin !== pin2) return fail(tr("PIN baru dan ulangannya tidak sama."));
   const { error } = await supabase.auth.updateUser({ password: pin });
   if (error) {
     const code = (error as { code?: string }).code ?? "";
     const msg = error.message.toLowerCase();
-    if (code === "same_password" || msg.includes("different from the old")) return fail("PIN baru harus berbeda dari PIN lama.");
-    if (code === "weak_password" || msg.includes("password should")) return fail("PIN terlalu lemah. Pakai minimal 6 karakter yang tidak mudah ditebak.");
-    if (code === "reauthentication_needed" || msg.includes("reauthentication")) return fail("Demi keamanan, keluar lalu masuk lagi, kemudian ulangi mengganti PIN.");
-    return fail("Gagal mengganti PIN: " + error.message);
+    if (code === "same_password" || msg.includes("different from the old")) return fail(tr("PIN baru harus berbeda dari PIN lama."));
+    if (code === "weak_password" || msg.includes("password should")) return fail(tr("PIN terlalu lemah. Pakai minimal 6 karakter yang tidak mudah ditebak."));
+    if (code === "reauthentication_needed" || msg.includes("reauthentication")) return fail(tr("Demi keamanan, keluar lalu masuk lagi, kemudian ulangi mengganti PIN."));
+    return fail(tr("Gagal mengganti PIN: {detail}", { detail: error.message }));
   }
-  return { ok: true, message: "PIN berhasil diganti." };
+  return { ok: true, message: tr("PIN berhasil diganti.") };
 }

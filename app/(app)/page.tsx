@@ -5,12 +5,12 @@ import { Emblem } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
 import { InstallmentCard } from "@/components/installment-card";
-import { getAccounts, getInstallments, getPendingCount, getSession, pageAll, pageAllKind } from "@/lib/data";
+import { getAccounts, getInstallments, getPendingCount, getProfileInfo, getSession, pageAll, pageAllKind } from "@/lib/data";
 import { endOfMonth, nearestDue, shortfall, toCalcItems } from "@/lib/installment-calc";
 import { splitWallets } from "@/lib/wallets";
 import { categoryName } from "@/lib/i18n";
 import { getLang, getT } from "@/lib/i18n/server";
-import { dayKey, fmtDate, monthKey, monthLabel, rupiah, startOfLocalDay, startOfLocalMonth } from "@/lib/format";
+import { dayKey, fmtDate, fmtFullDay, monthKey, rupiah, startOfLocalDay, startOfLocalMonth } from "@/lib/format";
 
 export async function generateMetadata() {
   return { title: (await getT())("Beranda") };
@@ -26,7 +26,8 @@ export default async function Dashboard() {
   const todayKey = dayKey(now);
   const trendStart = startOfLocalDay(dayKey(new Date(now.getTime() - 29 * 86_400_000)));
 
-  const [accounts, installmentData, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
+  const [profile, accounts, installmentData, pending, monthRows, trendRows, recentRes, budgetsRes] = await Promise.all([
+    getProfileInfo(),
     getAccounts(),
     getInstallments(),
     getPendingCount(),
@@ -89,8 +90,10 @@ export default async function Dashboard() {
   return (
     <div className="space-y-4">
       <header>
-        <p className="text-xs font-medium text-slate-600">{monthLabel(ym, false, lang)}</p>
-        <h1 className="text-xl font-bold text-slate-900">{t("Beranda")}</h1>
+        <p className="text-xs font-medium text-slate-600">{fmtFullDay(now, lang)}</p>
+        <h1 className="break-words text-xl font-bold text-slate-900">
+          {profile.name ? t("Halo, {name}", { name: profile.name }) : t("Beranda")}
+        </h1>
       </header>
 
       <div className={`stagger grid items-start gap-4 ${live.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_24rem]" : ""}`}>

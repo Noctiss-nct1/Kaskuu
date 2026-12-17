@@ -2,17 +2,20 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { LangProvider } from "@/components/lang-provider";
-import { getLang } from "@/lib/i18n/server";
+import { getLang, getT } from "@/lib/i18n/server";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
   title: { default: "Kaskuu", template: "%s · Kaskuu" },
-  description: "Pencatat keuangan pribadi yang mengisi transaksinya sendiri dari email dan notifikasi bank.",
+  description: t("Pencatat keuangan pribadi yang mengisi transaksinya sendiri dari email dan notifikasi bank."),
   applicationName: "Kaskuu",
   appleWebApp: { capable: true, title: "Kaskuu", statusBarStyle: "default" },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
-};
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#193877",

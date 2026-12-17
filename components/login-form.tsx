@@ -11,6 +11,7 @@ import {
   type LoginFieldErrors,
 } from "@/lib/login-validation";
 import { createClient } from "@/lib/supabase/browser";
+import { useT } from "@/components/lang-provider";
 
 const INVALID = "aria-invalid:border-red-600 aria-invalid:bg-red-50/40 aria-invalid:focus:outline-red-600/30";
 
@@ -38,6 +39,7 @@ function PinField({
   autoComplete: string;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
+  const t = useT();
   const msg = error?.trim();
   return (
     <div>
@@ -60,19 +62,20 @@ function PinField({
         <button
           type="button"
           onClick={onToggle}
-          aria-label={show ? "Sembunyikan PIN" : "Tampilkan PIN"}
+          aria-label={show ? t("Sembunyikan PIN") : t("Tampilkan PIN")}
           aria-pressed={show}
           className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-600 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-blue-600"
         >
           <Icon name={show ? "eyeOff" : "eye"} />
         </button>
       </div>
-      {msg && <p id={`${id}-error`} className="mt-1 text-xs font-medium text-red-700">{msg}</p>}
+      {msg && <p id={`${id}-error`} className="mt-1 text-xs font-medium text-red-700">{t(msg)}</p>}
     </div>
   );
 }
 
 export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: string; googleEnabled: boolean; turnstileSiteKey: string }) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>("masuk");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -124,7 +127,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
       return;
     }
     if (needsCaptcha && !captcha) {
-      setFormError(captchaDown ? "Verifikasi keamanan tidak bisa dimuat." : "Tunggu sebentar, verifikasi keamanan sedang berjalan.");
+      setFormError(captchaDown ? t("Verifikasi keamanan tidak bisa dimuat.") : t("Tunggu sebentar, verifikasi keamanan sedang berjalan."));
       return;
     }
 
@@ -189,7 +192,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     if (error) {
-      setFormError("Login Google belum diaktifkan di Supabase.");
+      setFormError(t("Login Google belum diaktifkan di Supabase."));
       setBusy(false);
     }
   }
@@ -202,15 +205,15 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
         <div className="mx-auto grid size-12 place-items-center rounded-full bg-green-50 text-green-700">
           <Icon name="check" className="size-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Cek email Anda</h2>
+        <h2 className="text-lg font-bold text-slate-900">{t("Cek email Anda")}</h2>
         <p className="text-sm text-slate-700">
-          Kami mengirim tautan konfirmasi ke <strong className="break-all">{sentTo}</strong>. Buka email itu lalu klik tautannya untuk mengaktifkan akun.
+          {t("Kami mengirim tautan konfirmasi ke")} <strong className="break-all">{sentTo}</strong>. {t("Buka email itu lalu klik tautannya untuk mengaktifkan akun.")}
         </p>
         <p className="text-xs text-slate-600">
-          Belum masuk setelah beberapa menit? Periksa folder spam. Kalau Anda sudah punya akun, kembali dan pilih <em>Masuk</em>.
+          {t("Belum masuk setelah beberapa menit? Periksa folder spam. Kalau Anda sudah punya akun, kembali dan pilih “Masuk”.")}
         </p>
         <button type="button" onClick={() => { setSentTo(null); switchMode("masuk"); setPin(""); }} className="btn-ghost w-full">
-          Kembali ke Masuk
+          {t("Kembali ke Masuk")}
         </button>
       </div>
     );
@@ -218,7 +221,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Masuk atau daftar" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="tablist" aria-label={t("Masuk atau daftar")} className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
         {(["masuk", "daftar"] as const).map((m) => (
           <button
             key={m}
@@ -232,7 +235,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
               mode === m ? "bg-white text-blue-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            {m === "masuk" ? "Masuk" : "Daftar"}
+            {m === "masuk" ? t("Masuk") : t("Daftar")}
           </button>
         ))}
       </div>
@@ -240,7 +243,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
       <form id="form-auth" role="tabpanel" aria-labelledby={`tab-${mode}`} onSubmit={submit} noValidate className="space-y-3">
         {signup && (
           <div>
-            <label htmlFor="name" className="label">Nama</label>
+            <label htmlFor="name" className="label">{t("Nama")}</label>
             <input
               ref={nameRef}
               id="name"
@@ -256,7 +259,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
               aria-describedby={fieldErrors.name ? "name-error" : undefined}
               className={`input ${INVALID}`}
             />
-            {fieldErrors.name && <p id="name-error" className="mt-1 text-xs font-medium text-red-700">{fieldErrors.name}</p>}
+            {fieldErrors.name && <p id="name-error" className="mt-1 text-xs font-medium text-red-700">{t(fieldErrors.name)}</p>}
           </div>
         )}
         <div>
@@ -279,12 +282,12 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
             aria-describedby={emailMsg ? "email-error" : undefined}
             className={`input ${INVALID}`}
           />
-          {emailMsg && <p id="email-error" className="mt-1 text-xs font-medium text-red-700">{emailMsg}</p>}
+          {emailMsg && <p id="email-error" className="mt-1 text-xs font-medium text-red-700">{t(emailMsg)}</p>}
         </div>
 
         <PinField
           id="pin"
-          label={signup ? "Buat PIN (minimal 6 karakter)" : "PIN"}
+          label={signup ? t("Buat PIN (minimal 6 karakter)") : t("PIN")}
           value={pin}
           onChange={(v) => {
             setPin(v);
@@ -300,7 +303,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
         {signup && (
           <PinField
             id="pin2"
-            label="Ulangi PIN"
+            label={t("Ulangi PIN")}
             value={pin2}
             onChange={(v) => {
               setPin2(v);
@@ -319,28 +322,28 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
             <Turnstile siteKey={turnstileSiteKey} onToken={setCaptcha} onUnavailable={() => setCaptchaDown(true)} resetSignal={captchaReset} />
             {captchaDown && (
               <p className="mt-1 text-xs font-medium text-red-700">
-                Verifikasi keamanan tidak bisa dimuat. Matikan pemblokir iklan atau ganti jaringan, lalu muat ulang halaman.
+                {t("Verifikasi keamanan tidak bisa dimuat. Matikan pemblokir iklan atau ganti jaringan, lalu muat ulang halaman.")}
               </p>
             )}
           </div>
         )}
 
         {formError && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{formError}</p>
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{t(formError)}</p>
         )}
         <button type="submit" disabled={busy || (needsCaptcha && !captcha)} className="btn-primary w-full">
-          {busy ? (signup ? "Mendaftar…" : "Masuk…") : signup ? "Daftar" : "Masuk"}
+          {busy ? (signup ? t("Mendaftar…") : t("Masuk…")) : signup ? t("Daftar") : t("Masuk")}
         </button>
         {signup && (
-          <p className="text-center text-xs text-slate-600">Kami akan mengirim tautan konfirmasi ke email Anda.</p>
+          <p className="text-center text-xs text-slate-600">{t("Kami akan mengirim tautan konfirmasi ke email Anda.")}</p>
         )}
       </form>
 
       {googleEnabled && (
         <>
-          <div className="flex items-center gap-3" role="separator" aria-label="atau">
+          <div className="flex items-center gap-3" role="separator" aria-label={t("atau")}>
             <span className="h-px flex-1 bg-slate-200" />
-            <span className="text-xs text-slate-600">atau</span>
+            <span className="text-xs text-slate-600">{t("atau")}</span>
             <span className="h-px flex-1 bg-slate-200" />
           </div>
           <button type="button" onClick={withGoogle} disabled={busy} className="btn-ghost w-full">
@@ -350,7 +353,7 @@ export function LoginForm({ next, googleEnabled, turnstileSiteKey }: { next: str
               <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z" />
               <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2 1.4-4.9 2.4-8.5 2.4-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
             </svg>
-            Masuk atau daftar dengan Google
+            {t("Masuk atau daftar dengan Google")}
           </button>
         </>
       )}

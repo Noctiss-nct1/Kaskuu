@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/components/lang-provider";
 
 /** Kolom baca-saja dengan tombol Salin (untuk alamat endpoint rahasia). */
 export function CopyField({ value, label }: { value: string; label: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div>
@@ -23,7 +25,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
             }
           }}
         >
-          {copied ? "Tersalin ✓" : "Salin"}
+          {copied ? t("Tersalin ✓") : t("Salin")}
         </button>
       </div>
     </div>
