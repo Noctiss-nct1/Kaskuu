@@ -115,6 +115,21 @@ export function PushToggle() {
     }
   }
 
+  /** Tampilkan notifikasi langsung dari browser (tanpa server): memisahkan masalah tampilan di perangkat dari masalah pengiriman. */
+  async function testLocal() {
+    setMsg(null);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification("Kaskuu (uji lokal)", { body: "Kalau ini muncul, notifikasi di perangkatmu berfungsi.", icon: "/icons/icon-192.png" });
+      setMsg({
+        ok: true,
+        text: `Perintah tampil sudah dikirim ke browser (izin: ${Notification.permission}). Kalau tidak ada yang muncul, masalahnya di pengaturan notifikasi Windows/HP atau browser, bukan di Kaskuu.`,
+      });
+    } catch (e) {
+      setMsg({ ok: false, text: "Gagal menampilkan: " + (e instanceof Error ? e.message : "kesalahan tak dikenal") });
+    }
+  }
+
   async function test() {
     setBusy(true);
     setMsg(null);
@@ -152,6 +167,7 @@ export function PushToggle() {
       <div className="flex flex-wrap items-center gap-2">
         <span className="chip">Aktif di perangkat ini</span>
         <button type="button" onClick={test} disabled={busy} className="btn-soft btn-sm">Kirim contoh</button>
+        <button type="button" onClick={testLocal} disabled={busy} className="btn-soft btn-sm">Tes tampilan</button>
         <button type="button" onClick={disable} disabled={busy} className="btn-ghost btn-sm">Matikan</button>
       </div>
     );
