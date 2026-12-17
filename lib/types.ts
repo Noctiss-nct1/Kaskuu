@@ -79,3 +79,40 @@ export const KIND_LABEL: Record<AccountKind, string> = { bank: "Bank", ewallet: 
 export const SOURCE_LABEL: Record<TxnSource, string> = {
   manual: "Manual", email: "Email", teks: "Teks dibagikan", webhook: "Webhook",
 };
+
+export interface CustomProvider {
+  id: string;
+  name: string;
+  color: string;
+  logo_data: string | null;
+}
+
+export interface Installment {
+  id: string;
+  name: string;
+  provider_key: string | null;
+  provider_id: string | null;
+  type: "bulanan" | "fleksibel";
+  monthly_amount: number | null;
+  due_day: number | null;
+  start_date: string | null;
+  tenor: number | null;
+  late_fee: number;
+  total_debt: number | null;
+  borrowed_on: string | null;
+  due_on: string | null;
+  account_id: string | null;
+  note: string | null;
+  archived: boolean;
+  created_at: string;
+}
+
+export interface InstallmentPayment {
+  id: string;
+  installment_id: string;
+  amount: number;
+  paid_at: string;
+  transaction_id: string | null;
+  txn_created: boolean;
+  note: string | null;
+}

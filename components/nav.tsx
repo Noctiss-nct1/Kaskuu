@@ -21,6 +21,7 @@ const ITEMS: Item[] = [
   { href: "/tinjau", label: "Tinjau", icon: "inbox", mobile: true },
   { href: "/laporan", label: "Laporan", icon: "chart", mobile: true },
   { href: "/dompet", label: "Dompet", icon: "wallet", mobile: false },
+  { href: "/cicilan", label: "Cicilan", icon: "card", mobile: false },
   { href: "/anggaran", label: "Anggaran", icon: "target", mobile: false },
   { href: "/pengaturan", label: "Pengaturan", icon: "sliders", mobile: false, also: ["/sumber"] },
 ];
@@ -31,7 +32,7 @@ const MORE: Item = {
   label: "Lainnya",
   icon: "more",
   mobile: true,
-  also: ["/dompet", "/anggaran", "/pengaturan", "/sumber"],
+  also: ["/dompet", "/cicilan", "/anggaran", "/pengaturan", "/sumber"],
 };
 
 const matches = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));

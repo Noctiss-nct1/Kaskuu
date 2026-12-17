@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { parseAccountNumber, parsePhoneNumber } from "./account-number";
 import { encryptText } from "./crypto";
 import { getSession } from "./data";
-import { fromLocalInput } from "./format";
+import { dayKey, fromLocalInput } from "./format";
+import { parseInstallment, parseRupiah, summarize, type InstallmentRow } from "./installments";
+import { PROVIDER_BY_KEY, isSafeLogoData } from "./providers";
 import { checkTransfer, isMissingKind } from "./wallets";
 import { ingestMessage } from "./ingest";
 import { createAdminClient } from "./supabase/admin";
@@ -387,4 +389,163 @@ export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+// ───────────────────────── Cicilan ─────────────────────────
+
+const missingTable = (m: string) => /relation|table|schema cache|does not exist/i.test(m);
+const TABLE_HINT = "Fitur Cicilan butuh pembaruan database (SQL Tahap 3) yang belum dijalankan.";
+
+/** Tambah (tanpa id) atau ubah (dengan id) cicilan. */
+export async function saveInstallment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, user } = await getSession();
+  const id = str(fd, "id");
+  const fields: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (typeof v === "string") fields[k] = v;
+  const parsed = parseInstallment(fields);
+  if (!parsed.ok) return fail(parsed.error);
+
+  // Penyedia: bawaan ("b:kunci"), buatan sendiri ("c:id"), atau baru ("new").
+  const choice = str(fd, "provider");
+  let providerKey: string | null = null;
+  let providerId: string | null = null;
+  if (choice.startsWith("b:")) {
+    providerKey = choice.slice(2);
+    if (!PROVIDER_BY_KEY.has(providerKey)) return fail("Penyedia tidak dikenal.");
+  } else if (choice.startsWith("c:")) {
+    providerId = choice.slice(2);
+    if (!isUuid(providerId)) return fail("Penyedia tidak valid.");
+  } else if (choice === "new") {
+    const name = str(fd, "new_name").slice(0, 40);
+    const color = str(fd, "new_color");
+    const logo = str(fd, "new_logo");
+    if (!name) return fail("Isi nama penyedia.");
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return fail("Warna penyedia tidak valid.");
+    if (logo && !isSafeLogoData(logo)) return fail("Logo tidak valid atau terlalu besar.");
+    const { data: prov, error } = await supabase
+      .from("installment_providers")
+      .upsert({ user_id: user.id, name, color, logo_data: logo || null }, { onConflict: "user_id,name" })
+      .select("id")
+      .single();
+    if (error || !prov) return fail(error && missingTable(error.message) ? TABLE_HINT : "Gagal menyimpan penyedia: " + (error?.message ?? ""));
+    providerId = prov.id;
+  } else {
+    return fail("Pilih penyedia cicilan.");
+  }
+
+  const accountId = str(fd, "account_id");
+  const row = {
+    ...parsed.value,
+    provider_key: providerKey,
+    provider_id: providerId,
+    account_id: isUuid(accountId) ? accountId : null,
+  };
+  const { error } = id
+    ? await supabase.from("installments").update(row).eq("id", id)
+    : await supabase.from("installments").insert({ ...row, user_id: user.id });
+  if (error) return fail(missingTable(error.message) ? TABLE_HINT : "Gagal menyimpan cicilan: " + error.message);
+  refresh();
+  return { ok: true, message: id ? "Perubahan disimpan." : "Cicilan ditambahkan." };
+}
+
+export async function deleteInstallment(fd: FormData): Promise<void> {
+  const { supabase } = await getSession();
+  const id = str(fd, "id");
+  if (isUuid(id)) await supabase.from("installments").delete().eq("id", id);
+  refresh();
+  redirect("/cicilan");
+}
+
+/** Dapatkan (atau buat) kategori pengeluaran "Cicilan". */
+async function cicilanCategoryId(): Promise<string | null> {
+  const { supabase, user } = await getSession();
+  const find = async () =>
+    (await supabase.from("categories").select("id").eq("name", "Cicilan").eq("type", "keluar").maybeSingle()).data?.id ?? null;
+  const existing = await find();
+  if (existing) return existing;
+  await supabase.from("categories").insert({ user_id: user.id, name: "Cicilan", icon: "💳", type: "keluar" });
+  return find();
+}
+
+/**
+ * Catat pembayaran cicilan. Tiga cara: "dana" (buat pengeluaran dari dompet), "tautkan" (pakai transaksi yang sudah ada),
+ * atau "catat" (hanya mencatat pembayaran, tanpa transaksi).
+ */
+export async function payInstallment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, user } = await getSession();
+  const instId = str(fd, "installment_id");
+  const mode = str(fd, "mode");
+  const note = str(fd, "note").slice(0, 300) || null;
+  if (!isUuid(instId)) return fail("Cicilan tidak valid.");
+  if (!["dana", "tautkan", "catat"].includes(mode)) return fail("Pilih cara pembayaran.");
+
+  const { data: inst, error: ie } = await supabase.from("installments").select("*").eq("id", instId).maybeSingle();
+  if (ie) return fail(missingTable(ie.message) ? TABLE_HINT : ie.message);
+  if (!inst) return fail("Cicilan tidak ditemukan.");
+
+  let amount = parseRupiah(str(fd, "amount"));
+  let paidAt = fromLocalInput(str(fd, "paid_at"));
+  let txnId: string | null = null;
+
+  if (mode === "tautkan") {
+    const tid = str(fd, "txn_id");
+    if (!isUuid(tid)) return fail("Pilih transaksi yang akan ditautkan.");
+    const { data: t } = await supabase.from("transactions").select("id,amount,occurred_at,type,status").eq("id", tid).maybeSingle();
+    if (!t || t.type !== "keluar" || t.status !== "tercatat") return fail("Transaksi harus berupa pengeluaran yang sudah tercatat.");
+    const { count } = await supabase.from("installment_payments").select("id", { count: "exact", head: true }).eq("transaction_id", tid);
+    if (count) return fail("Transaksi itu sudah ditautkan ke pembayaran cicilan.");
+    amount = Number(t.amount);
+    paidAt = t.occurred_at;
+    txnId = t.id;
+  }
+
+  if (!amount) return fail("Jumlah harus lebih dari 0.");
+  if (!paidAt) return fail("Tanggal tidak valid.");
+
+  // Jangan melebihi sisa cicilan.
+  const { data: prior } = await supabase.from("installment_payments").select("amount").eq("installment_id", instId);
+  const paidSoFar = (prior ?? []).reduce((s, p) => s + Number(p.amount), 0);
+  const left = summarize(inst as InstallmentRow, paidSoFar, dayKey(new Date())).remaining;
+  if (left <= 0) return fail("Cicilan ini sudah lunas.");
+  if (amount > left) return fail(`Jumlah melebihi sisa cicilan (Rp ${left.toLocaleString("id-ID")}).`);
+
+  let created = false;
+  if (mode === "dana") {
+    const accountId = str(fd, "account_id");
+    if (!isUuid(accountId)) return fail("Pilih dompet pembayar.");
+    const categoryId = await cicilanCategoryId();
+    const { data: t, error } = await supabase
+      .from("transactions")
+      .insert({
+        user_id: user.id, account_id: accountId, category_id: categoryId, type: "keluar", amount, occurred_at: paidAt,
+        merchant: String(inst.name).slice(0, 120), note: note ?? `Pembayaran cicilan ${inst.name}`.slice(0, 300),
+        status: "tercatat", source: "manual",
+      })
+      .select("id")
+      .single();
+    if (error || !t) return fail("Gagal mencatat pengeluaran: " + (error?.message ?? ""));
+    txnId = t.id;
+    created = true;
+  }
+
+  const { error } = await supabase
+    .from("installment_payments")
+    .insert({ user_id: user.id, installment_id: instId, amount, paid_at: paidAt, transaction_id: txnId, txn_created: created, note });
+  if (error) {
+    if (created && txnId) await supabase.from("transactions").delete().eq("id", txnId);
+    return fail("Gagal mencatat pembayaran: " + error.message);
+  }
+  refresh();
+  return { ok: true, message: "Pembayaran dicatat." };
+}
+
+/** Hapus catatan pembayaran. Pengeluaran yang dibuat oleh pembayaran itu ikut dihapus; transaksi yang hanya ditautkan tetap ada. */
+export async function deletePayment(fd: FormData): Promise<void> {
+  const { supabase } = await getSession();
+  const id = str(fd, "id");
+  if (!isUuid(id)) return;
+  const { data: p } = await supabase.from("installment_payments").select("transaction_id,txn_created").eq("id", id).maybeSingle();
+  await supabase.from("installment_payments").delete().eq("id", id);
+  if (p?.txn_created && p.transaction_id) await supabase.from("transactions").delete().eq("id", p.transaction_id);
+  refresh();
 }

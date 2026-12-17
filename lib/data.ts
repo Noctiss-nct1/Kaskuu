@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
-import type { AccountWithBalance, Category } from "./types";
+import type { AccountWithBalance, Category, CustomProvider, Installment, InstallmentPayment } from "./types";
 import { isMissingKind } from "./wallets";
 
 /** Pengguna yang sedang login. Belum login → ke halaman masuk. Data tiap akun dipisahkan oleh RLS di database. */
@@ -109,3 +109,31 @@ export async function pageAllKind<T>(
     throw e;
   }
 }
+
+const num = (v: unknown) => (v == null ? null : Number(v));
+
+/**
+ * Semua cicilan, pembayarannya, dan penyedia buatan pengguna. `ready: false` bila tabelnya belum ada di database
+ * (SQL Tahap 3 belum dijalankan), supaya halaman bisa menampilkan petunjuk alih-alih galat.
+ */
+export const getInstallments = cache(async () => {
+  const { supabase } = await getSession();
+  const [inst, pay, prov] = await Promise.all([
+    supabase.from("installments").select("*").order("created_at", { ascending: false }),
+    supabase.from("installment_payments").select("id,installment_id,amount,paid_at,transaction_id,txn_created,note").order("paid_at", { ascending: false }),
+    supabase.from("installment_providers").select("id,name,color,logo_data").order("name"),
+  ]);
+  if (inst.error || pay.error || prov.error) {
+    return { ready: false as const, installments: [] as Installment[], payments: [] as InstallmentPayment[], providers: [] as CustomProvider[] };
+  }
+  const installments = (inst.data ?? []).map((r) => ({
+    ...r,
+    monthly_amount: num(r.monthly_amount),
+    due_day: num(r.due_day),
+    tenor: num(r.tenor),
+    late_fee: Number(r.late_fee ?? 0),
+    total_debt: num(r.total_debt),
+  })) as Installment[];
+  const payments = (pay.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) as InstallmentPayment[];
+  return { ready: true as const, installments, payments, providers: (prov.data ?? []) as CustomProvider[] };
+});

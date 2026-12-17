@@ -141,6 +141,60 @@ create trigger account_fund_changed after update of is_fund on public.accounts
 -- Dompet bernama "Cicilan" yang sudah ada dijadikan dana cicilan (setoran lamanya ikut dihitung ulang).
 update public.accounts set is_fund = true where lower(trim(name)) = 'cicilan' and not is_fund;
 
+-- ───────────────────────── Cicilan (Tahap 3) ─────────────────────────
+
+-- Penyedia buatan pengguna ("Lainnya"): nama, warna, dan logo kecil opsional (data URL gambar, dikecilkan oleh aplikasi).
+create table if not exists public.installment_providers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  color text not null default '#193877' check (color ~ '^#[0-9a-fA-F]{6}$'),
+  logo_data text,
+  created_at timestamptz not null default now(),
+  unique (user_id, name)
+);
+
+create table if not exists public.installments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  provider_key text,                                                    -- penyedia bawaan (lib/providers.ts)
+  provider_id uuid references public.installment_providers(id) on delete set null,  -- atau penyedia buatan sendiri
+  type text not null check (type in ('bulanan', 'fleksibel')),
+  -- bulanan
+  monthly_amount bigint check (monthly_amount > 0),
+  due_day smallint check (due_day between 1 and 31),
+  start_date date,
+  tenor smallint check (tenor between 1 and 360),
+  late_fee bigint not null default 0 check (late_fee >= 0),
+  -- fleksibel
+  total_debt bigint check (total_debt > 0),
+  borrowed_on date,
+  due_on date,
+  -- dompet yang dipakai membayar (biasanya dompet dana cicilan)
+  account_id uuid references public.accounts(id) on delete set null,
+  note text,
+  archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (
+    (type = 'bulanan' and monthly_amount is not null and due_day is not null and start_date is not null and tenor is not null)
+    or (type = 'fleksibel' and total_debt is not null)
+  )
+);
+
+create table if not exists public.installment_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  installment_id uuid not null references public.installments(id) on delete cascade,
+  amount bigint not null check (amount > 0),
+  paid_at timestamptz not null default now(),
+  transaction_id uuid references public.transactions(id) on delete set null,
+  txn_created boolean not null default false,   -- true bila transaksinya dibuat oleh pembayaran ini (ikut dihapus bersamanya)
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists installment_payments_inst_idx on public.installment_payments (installment_id, paid_at);
+
 -- ───────────────────────── View ─────────────────────────
 
 -- Saldo berjalan per akun = saldo awal + masuk − keluar (hanya transaksi berstatus tercatat)
@@ -175,6 +229,9 @@ alter table public.raw_messages enable row level security;
 alter table public.transactions enable row level security;
 alter table public.rules enable row level security;
 alter table public.budgets enable row level security;
+alter table public.installment_providers enable row level security;
+alter table public.installments enable row level security;
+alter table public.installment_payments enable row level security;
 
 drop policy if exists "profil sendiri (baca)" on public.profiles;
 drop policy if exists "profil sendiri (ubah)" on public.profiles;
@@ -184,7 +241,8 @@ create policy "profil sendiri (ubah)" on public.profiles for update using (id = 
 do $$
 declare t text;
 begin
-  foreach t in array array['accounts', 'categories', 'raw_messages', 'transactions', 'rules', 'budgets'] loop
+  foreach t in array array['accounts', 'categories', 'raw_messages', 'transactions', 'rules', 'budgets',
+                       'installment_providers', 'installments', 'installment_payments'] loop
     execute format('drop policy if exists "milik sendiri" on public.%I', t);
     execute format(
       'create policy "milik sendiri" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);

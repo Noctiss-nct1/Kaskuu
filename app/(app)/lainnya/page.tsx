@@ -5,6 +5,7 @@ export const metadata = { title: "Lainnya" };
 
 const LINKS: { href: string; label: string; note: string; icon: IconName }[] = [
   { href: "/dompet", label: "Dompet", note: "Rekening bank, e-wallet, dan tunai beserta saldonya", icon: "wallet" },
+  { href: "/cicilan", label: "Cicilan", note: "Tagihan cicilan dan pinjaman beserta jatuh tempo dan pembayarannya", icon: "card" },
   { href: "/anggaran", label: "Anggaran", note: "Batas pengeluaran per kategori tiap bulan", icon: "target" },
   { href: "/pengaturan", label: "Pengaturan", note: "Kategori, aturan, otomatisasi, ekspor, dan keluar", icon: "sliders" },
 ];
