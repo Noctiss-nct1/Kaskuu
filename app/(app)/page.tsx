@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { BudgetBar, TrendChart } from "@/components/charts";
 import { ProviderLogo } from "@/components/provider-logo";
-import { Emblem } from "@/components/emblem";
 import { HomeBanner } from "@/components/home-banner";
 import { Icon } from "@/components/icons";
 import { Amount, EmptyState, TXN_SELECT, TxnRow, type TxnRowData } from "@/components/txn-ui";
@@ -110,7 +109,6 @@ export default async function Dashboard() {
             </section>
           ) : (
             <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm max-md:ring-1 max-md:ring-white/20" aria-label={t("Total saldo")}>
-              <Emblem variant="gold" className="pointer-events-none absolute right-5 top-4 h-[calc(100%-2.75rem)] w-auto" />
               <p className="text-sm font-medium text-blue-100">{t("Total saldo")}</p>
               <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(total)}</p>
               <p className="mt-2 text-sm text-blue-100">

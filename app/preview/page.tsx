@@ -2,7 +2,6 @@
 import { BudgetBar, CATEGORY_COLORS, Donut, MonthlyBars, TrendChart } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { AppShell } from "@/components/app-shell";
-import { Emblem } from "@/components/emblem";
 import { NotifMenu } from "@/components/notif-menu";
 import { AddFab } from "@/components/add-fab";
 import { ReviewCard } from "@/components/review-card";
@@ -51,7 +50,6 @@ export default function Preview() {
           <h1 className="text-xl font-bold text-slate-900">Beranda</h1>
         </header>
         <section className="hero-navy rounded-3xl px-5 pb-8 pt-5 text-white shadow-sm">
-          <Emblem variant="gold" className="pointer-events-none absolute right-5 top-4 h-[calc(100%-2.75rem)] w-auto" />
           <p className="text-sm font-medium text-blue-100">Total saldo</p>
           <p className="mt-1 text-3xl font-bold tabular-nums">{rupiah(6_842_150)}</p>
           <p className="mt-2 text-sm text-blue-100">Bulan ini bersih <span className="font-semibold text-white">+{rupiah(4_800_000)}</span></p>
