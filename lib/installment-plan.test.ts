@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAllocation, periodsToPayOff, simulate, splitEvenly, targetPlan, type PlanItem } from "./installment-plan";
+import { checkAllocation, periodsToPayOff, simulate, splitEvenly, splitProportional, targetPlan, type PlanItem } from "./installment-plan";
 
 // Contoh dari spesifikasi: dana harian 150.000; A 1.000.000 (70.000), B 500.000 (50.000), C 200.000 (30.000)
 const items: PlanItem[] = [
@@ -158,5 +158,23 @@ describe("splitEvenly", () => {
     expect(splitEvenly(90_000, [0, 1e6, 1e6])).toEqual([0, 45_000, 45_000]);
     expect(splitEvenly(0, [1e6])).toEqual([0]);
     expect(splitEvenly(1000, [])).toEqual([]);
+  });
+});
+
+describe("splitProportional", () => {
+  it("membagi sebanding dengan sisa", () => {
+    expect(splitProportional(150_000, [1_000_000, 500_000, 200_000])).toEqual([88_235, 44_118, 17_647]);
+  });
+  it("jumlah bagian selalu sama dengan dana", () => {
+    const r = splitProportional(100_000, [1e6, 1e6, 1e6]);
+    expect(r.reduce((a, b) => a + b, 0)).toBe(100_000);
+    expect(r).toEqual([33_334, 33_333, 33_333]);
+  });
+  it("dana lebih dari seluruh sisa: tiap cicilan mendapat sisanya", () => {
+    expect(splitProportional(900_000, [100_000, 200_000])).toEqual([100_000, 200_000]);
+  });
+  it("tanpa sisa atau dana 0 menghasilkan 0", () => {
+    expect(splitProportional(1000, [0, 0])).toEqual([0, 0]);
+    expect(splitProportional(0, [5, 5])).toEqual([0, 0]);
   });
 });

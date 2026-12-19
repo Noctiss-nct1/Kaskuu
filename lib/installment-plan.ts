@@ -186,3 +186,25 @@ export function splitEvenly(total: number, caps: number[]): number[] {
   }
   return out;
 }
+
+/**
+ * Membagi `total` sebanding dengan sisa tiap cicilan (sisa lebih besar, bagian lebih besar).
+ * Tidak pernah melebihi sisa; bila dana lebih dari seluruh sisa, tiap cicilan mendapat sisanya penuh.
+ * Sisa pembulatan diberikan ke bagian pecahan terbesar (seri: cicilan paling atas).
+ */
+export function splitProportional(total: number, caps: number[]): number[] {
+  const sum = caps.reduce((s, c) => s + Math.max(0, c), 0);
+  const t = Math.max(0, Math.floor(total));
+  if (sum === 0 || t === 0) return caps.map(() => 0);
+  if (t >= sum) return caps.map((c) => Math.max(0, c));
+  const exact = caps.map((c) => (Math.max(0, c) * t) / sum);
+  const out = exact.map(Math.floor);
+  let left = t - out.reduce((s, v) => s + v, 0);
+  const order = exact.map((e, i) => ({ i, frac: e - Math.floor(e) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (const { i } of order) {
+    if (left === 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
