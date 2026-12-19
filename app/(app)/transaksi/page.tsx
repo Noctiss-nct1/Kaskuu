@@ -39,7 +39,7 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
       .order("occurred_at", { ascending: false })
       .order("id")
       .limit(limit);
-    if (tipe === "transfer") query = query.eq("kind", "transfer");
+    if (tipe === "transfer") query = query.in("kind", ["transfer", "tabungan"]);
     else if (tipe) {
       query = query.eq("type", tipe);
       if (kindFilter) query = query.eq("kind", "biasa");
@@ -123,7 +123,7 @@ export default async function Transaksi({ searchParams }: { searchParams: Promis
           <div className="space-y-4 2xl:block 2xl:columns-2 2xl:gap-6 2xl:space-y-0">
           {[...groups.entries()].map(([day, list]) => {
             // Transfer saling meniadakan (satu keluar, satu masuk), jadi tidak ikut dihitung dalam selisih harian.
-            const net = list.filter((x) => x.kind !== "transfer").reduce((s, x) => s + (x.type === "masuk" ? 1 : -1) * Number(x.amount), 0);
+            const net = list.filter((x) => x.kind !== "transfer" && x.kind !== "tabungan").reduce((s, x) => s + (x.type === "masuk" ? 1 : -1) * Number(x.amount), 0);
             return (
               <section key={day} aria-label={fmtDay(day, lang)} className="2xl:mb-4 2xl:break-inside-avoid">
                 <div className="mb-1 flex items-center justify-between px-2 text-xs font-semibold text-slate-600">

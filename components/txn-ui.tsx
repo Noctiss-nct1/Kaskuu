@@ -44,10 +44,10 @@ export function AutoBadge({ t }: { t: Pick<Transaction, "source" | "status"> }) 
 
 /** Label kecil untuk transfer dan setoran dana cicilan (bukan pemasukan/pengeluaran). */
 export function KindBadge({ kind }: { kind?: string }) {
-  if (kind !== "transfer" && kind !== "setoran") return null;
+  if (kind !== "transfer" && kind !== "setoran" && kind !== "tabungan") return null;
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-      {kind === "transfer" ? <Tx>Transfer</Tx> : <Tx>Setoran dana cicilan</Tx>}
+      {kind === "transfer" ? <Tx>Transfer</Tx> : kind === "tabungan" ? <Tx>Tabungan</Tx> : <Tx>Setoran dana cicilan</Tx>}
     </span>
   );
 }
@@ -64,14 +64,14 @@ export function TxnRow({ t }: { t: TxnRowData }) {
         className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-lg"
         aria-hidden="true"
       >
-        {transfer ? "🔁" : (t.categories?.icon ?? (t.type === "masuk" ? "📥" : "📤"))}
+        {transfer ? "🔁" : t.kind === "tabungan" ? "🐷" : (t.categories?.icon ?? (t.type === "masuk" ? "📥" : "📤"))}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-slate-900">{title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
           <span>{fmtTime(t.occurred_at)}</span>
           <span aria-hidden="true">·</span>
-          <span className="truncate">{transfer ? <Tx>Transfer antar dompet</Tx> : (t.categories?.name ? <CatName name={t.categories.name} /> : (t.kind === "setoran" ? <Tx>Setoran</Tx> : <Tx>Belum dikategorikan</Tx>))}</span>
+          <span className="truncate">{transfer ? <Tx>Transfer antar dompet</Tx> : (t.categories?.name ? <CatName name={t.categories.name} /> : (t.kind === "setoran" ? <Tx>Setoran</Tx> : t.kind === "tabungan" ? <Tx>Tabungan</Tx> : <Tx>Belum dikategorikan</Tx>))}</span>
           {t.accounts && (
             <>
               <span aria-hidden="true">·</span>

@@ -11,6 +11,7 @@ const links = (t: T): { href: string; label: string; note: string; icon: IconNam
   { href: "/dompet", label: t("Dompet"), note: t("Rekening bank, e-wallet, dan tunai beserta saldonya"), icon: "wallet" },
   { href: "/cicilan", label: t("Cicilan"), note: t("Tagihan cicilan dan pinjaman beserta jatuh tempo dan pembayarannya"), icon: "card" },
   { href: "/anggaran", label: t("Anggaran"), note: t("Batas pengeluaran per kategori tiap bulan"), icon: "target" },
+  { href: "/tabungan", label: t("Tabungan"), note: t("Target menabung beserta setoran harian, mingguan, dan bulanan yang dibutuhkan"), icon: "piggy" },
   { href: "/pengaturan", label: t("Pengaturan"), note: t("Kategori, aturan, otomatisasi, ekspor, dan keluar"), icon: "gear" },
 ];
 

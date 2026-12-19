@@ -4,10 +4,11 @@ import { InstallmentForm } from "@/components/installment-form";
 import { badgeSource, Progress, recentProviderKeys, StatusChip } from "@/components/installment-ui";
 import { ProviderBadge } from "@/components/provider-badge";
 import { InstallmentCalculator } from "@/components/installment-calculator";
+import { InstallmentPlans } from "@/components/installment-plans";
 import { EmptyState } from "@/components/txn-ui";
 import { getAccounts, getInstallments, getSession, one } from "@/lib/data";
 import { dayKey, fmtDate, rupiah, startOfLocalDay } from "@/lib/format";
-import { fundSufficientDate, nearestDue, shortfall, suggestDeposits, toCalcItems, depositDate, type Period } from "@/lib/installment-calc";
+import { fundSufficientDate, installmentPlans, nearestDue, shortfall, suggestDeposits, toCalcItems, depositDate, type Period } from "@/lib/installment-calc";
 import { isIsoDate, parseRupiah, summarize, type Status } from "@/lib/installments";
 import { splitWallets } from "@/lib/wallets";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -98,6 +99,8 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
               sufficiency={suff} hasFund={funds.length > 0}
             />
           )}
+
+          {rows.length > 0 && <InstallmentPlans plans={installmentPlans(itemsNow, today)} />}
 
           {rows.length > 0 && (
             <Link href="/cicilan/simulasi" className="card flex min-h-14 items-center gap-3 hover:bg-blue-50/50">

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { InstallmentForm } from "@/components/installment-form";
+import { InstallmentPlans } from "@/components/installment-plans";
 import { badgeSource, Progress, recentProviderKeys, StatusChip } from "@/components/installment-ui";
 import { PayForm, type LinkableTxn } from "@/components/pay-form";
 import { ProviderBadge } from "@/components/provider-badge";
@@ -10,6 +11,7 @@ import { deleteInstallment, deletePayment } from "@/lib/actions";
 import { getAccounts, getInstallments, getSession } from "@/lib/data";
 import { dayKey, fmtDate, fmtDateTime, rupiah } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n/server";
+import { installmentPlans, toCalcItems } from "@/lib/installment-calc";
 import { summarize } from "@/lib/installments";
 import { PROVIDER_BY_KEY } from "@/lib/providers";
 
@@ -31,6 +33,7 @@ export default async function RincianCicilan({ params }: { params: Promise<{ id:
   const payments = data.payments.filter((p) => p.installment_id === id);
   const paid = payments.reduce((s, p) => s + p.amount, 0);
   const s = summarize(inst, paid, today);
+  const plans = installmentPlans(toCalcItems([inst], payments), today);
   const providerLabel = inst.provider_key
     ? PROVIDER_BY_KEY.get(inst.provider_key)?.label
     : data.providers.find((c) => c.id === inst.provider_id)?.name;
@@ -43,7 +46,7 @@ export default async function RincianCicilan({ params }: { params: Promise<{ id:
     .eq("type", "keluar").eq("status", "tercatat")
     .order("occurred_at", { ascending: false }).limit(40);
   const linkable: LinkableTxn[] = (recentTx ?? [])
-    .filter((x) => !used.has(x.id) && x.kind !== "transfer")
+    .filter((x) => !used.has(x.id) && x.kind !== "transfer" && x.kind !== "tabungan")
     .map((x) => ({ id: x.id, amount: Number(x.amount), occurred_at: x.occurred_at, label: (x.merchant || x.note || t("Pengeluaran")).slice(0, 40) }));
 
   const suggested = s.next?.amount ?? 0;
@@ -92,6 +95,8 @@ export default async function RincianCicilan({ params }: { params: Promise<{ id:
             )}
             {inst.note && <p className="text-sm text-slate-700">{inst.note}</p>}
           </section>
+
+          <InstallmentPlans plans={plans} single />
 
           {s.bills && (
             <section className="card !p-0" aria-label={t("Jadwal tagihan")}>

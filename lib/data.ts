@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
+import type { SavingsGoal } from "./savings";
 import type { AccountWithBalance, Category, CustomProvider, Installment, InstallmentPayment } from "./types";
 import { isMissingKind } from "./wallets";
 
@@ -185,3 +186,40 @@ export const getProfileInfo = cache(async (): Promise<ProfileInfo> => {
   const row = data as { full_name: string | null; phone: string | null } | null;
   return { name: row?.full_name?.trim() || user.name, phone: row?.phone ?? "", ready: true };
 });
+
+
+export interface SavingsMove {
+  id: string;
+  goal_id: string;
+  /** "keluar" = setoran (uang keluar dari dompet ke target); "masuk" = penarikan (kembali ke dompet). */
+  type: "masuk" | "keluar";
+  amount: number;
+  occurred_at: string;
+  note: string | null;
+  account_name: string | null;
+}
+
+/** Target tabungan beserta setoran/penarikannya. `ready` = false bila SQL Tahap 6 belum dijalankan. */
+export const getSavings = cache(async () => {
+  const { supabase } = await getSession();
+  const [goals, moves] = await Promise.all([
+    supabase.from("savings_goals").select("id,name,target_amount,target_date,start_amount,start_date,note").order("created_at", { ascending: false }),
+    supabase.from("transactions").select("id,savings_goal_id,type,amount,occurred_at,note,accounts(name)")
+      .eq("kind", "tabungan").eq("status", "tercatat").order("occurred_at", { ascending: false }).limit(2000),
+  ]);
+  if (goals.error || moves.error) return { ready: false as const, goals: [] as SavingsGoal[], moves: [] as SavingsMove[] };
+  return {
+    ready: true as const,
+    goals: (goals.data ?? []).map((g) => ({ ...g, target_amount: Number(g.target_amount), start_amount: Number(g.start_amount) })) as SavingsGoal[],
+    moves: ((moves.data ?? []) as unknown as { id: string; savings_goal_id: string | null; type: "masuk" | "keluar"; amount: number; occurred_at: string; note: string | null; accounts: { name: string } | null }[])
+      .filter((m) => m.savings_goal_id)
+      .map((m) => ({ id: m.id, goal_id: m.savings_goal_id!, type: m.type, amount: Number(m.amount), occurred_at: m.occurred_at, note: m.note, account_name: m.accounts?.name ?? null })),
+  };
+});
+
+/** Total setoran dikurangi penarikan per target. */
+export function movedByGoal(moves: SavingsMove[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const x of moves) m.set(x.goal_id, (m.get(x.goal_id) ?? 0) + (x.type === "keluar" ? 1 : -1) * x.amount);
+  return m;
+}

@@ -2,7 +2,7 @@ export type TxnType = "masuk" | "keluar";
 export type TxnStatus = "tercatat" | "perlu_ditinjau" | "diabaikan";
 export type TxnSource = "manual" | "email" | "teks" | "webhook";
 /** biasa = pemasukan/pengeluaran; transfer = pindah antar dompet; setoran = uang masuk ke dana cicilan. */
-export type TxnKind = "biasa" | "transfer" | "setoran";
+export type TxnKind = "biasa" | "transfer" | "setoran" | "tabungan";
 export type AccountKind = "bank" | "ewallet" | "tunai";
 
 export interface Account {
@@ -50,6 +50,7 @@ export interface Transaction {
   /** Kosong (dianggap biasa) bila kolomnya belum ada di database. */
   kind?: TxnKind;
   transfer_id?: string | null;
+  savings_goal_id?: string | null;
 }
 
 export interface Rule {

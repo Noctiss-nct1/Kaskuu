@@ -9,6 +9,7 @@ import { dayKey, fromLocalInput } from "./format";
 import { getT } from "./i18n/server";
 import { parseInstallment, parseRupiah, summarize, type InstallmentRow } from "./installments";
 import { checkAllocation } from "./installment-plan";
+import { checkGoal } from "./savings";
 import { PROVIDER_BY_KEY, isSafeLogoData } from "./providers";
 import { checkTransfer, isMissingKind } from "./wallets";
 import { ingestMessage } from "./ingest";
@@ -94,6 +95,7 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
     const { data: old } = await supabase.from("transactions").select("*").eq("id", id).single();
     if (!old) return fail(tr("Transaksi tidak ditemukan."));
     if (old.kind === "transfer") return fail(tr("Transfer tidak bisa diubah. Hapus lalu buat transfer baru."));
+    if (old.kind === "tabungan") return fail(tr("Setoran tabungan tidak bisa diubah di sini. Ubah lewat halaman Tabungan."));
     const { error } = await supabase.from("transactions").update({ ...fields, status: "tercatat" }).eq("id", id);
     if (error) return fail(tr("Gagal menyimpan: {detail}", { detail: error.message }));
     if (old.source !== "manual" && categoryId && categoryId !== old.category_id) await learnRule(merchant, categoryId);
@@ -709,4 +711,86 @@ export async function changePin(_: ActionState, fd: FormData): Promise<ActionSta
     return fail(tr("Gagal mengganti PIN: {detail}", { detail: error.message }));
   }
   return { ok: true, message: tr("PIN berhasil diganti.") };
+}
+
+
+// ───────────────────────── Tabungan ─────────────────────────
+
+const SAVINGS_HINT = "Fitur Tabungan butuh pembaruan database (SQL Tahap 6) yang belum dijalankan.";
+
+/** Tambah (tanpa id) atau ubah (dengan id) target tabungan. */
+export async function saveSavingsGoal(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
+  const { supabase, user } = await getSession();
+  const id = str(fd, "id");
+  if (id && !isUuid(id)) return fail(tr("Target tidak valid."));
+  // Saat mengubah, tanggal target boleh sudah lewat (mis. target yang sudah tercapai).
+  const check = checkGoal(
+    { name: str(fd, "name"), target_amount: str(fd, "target_amount"), target_date: str(fd, "target_date"), start_amount: str(fd, "start_amount"), note: str(fd, "note") },
+    id ? "0000-00-00" : dayKey(new Date()),
+  );
+  if (!check.ok) return fail(tr(check.error));
+  const { error } = id
+    ? await supabase.from("savings_goals").update(check.value).eq("id", id)
+    : await supabase.from("savings_goals").insert({ ...check.value, user_id: user.id });
+  if (error) return fail(missingTable(error.message) ? tr(SAVINGS_HINT) : tr("Gagal menyimpan target: {detail}", { detail: error.message }));
+  refresh();
+  return { ok: true, message: id ? tr("Target diperbarui.") : tr("Target “{name}” dibuat.", { name: check.value.name }) };
+}
+
+/** Hapus target. Setoran/penarikannya ikut terhapus, jadi saldo dompet kembali seperti sebelum menabung. */
+export async function deleteSavingsGoal(fd: FormData): Promise<void> {
+  const { supabase } = await getSession();
+  const id = str(fd, "id");
+  if (isUuid(id)) await supabase.from("savings_goals").delete().eq("id", id);
+  refresh();
+  redirect("/tabungan");
+}
+
+/** Setor ke target (uang keluar dari dompet) atau tarik dari target (uang kembali ke dompet). Bukan pengeluaran/pemasukan. */
+export async function saveSavingsMove(_: ActionState, fd: FormData): Promise<ActionState> {
+  const tr = await getT();
+  const { supabase, user } = await getSession();
+  const goalId = str(fd, "goal_id");
+  const accountId = str(fd, "account_id");
+  const mode = str(fd, "mode") === "tarik" ? "tarik" : "setor";
+  if (!isUuid(goalId)) return fail(tr("Target tidak valid."));
+  if (!isUuid(accountId)) return fail(tr("Pilih dompet."));
+  const amount = parseAmountInput(str(fd, "amount"));
+  if (!amount) return fail(tr("Jumlah harus lebih dari 0."));
+  const rawWhen = str(fd, "occurred_at");
+  const when = rawWhen ? fromLocalInput(rawWhen) : new Date().toISOString();
+  if (!when) return fail(tr("Tanggal tidak valid."));
+
+  const [{ data: goal, error: ge }, { data: acc }] = await Promise.all([
+    supabase.from("savings_goals").select("id,name").eq("id", goalId).maybeSingle(),
+    supabase.from("accounts").select("id,archived").eq("id", accountId).maybeSingle(),
+  ]);
+  if (ge) return fail(missingTable(ge.message) ? tr(SAVINGS_HINT) : ge.message);
+  if (!goal) return fail(tr("Target tidak ditemukan."));
+  if (!acc) return fail(tr("Dompet tidak ditemukan."));
+  if (acc.archived) return fail(tr("Dompet yang diarsipkan tidak bisa dipakai."));
+
+  if (mode === "tarik") {
+    const { data: prev } = await supabase.from("transactions").select("type,amount").eq("kind", "tabungan").eq("savings_goal_id", goalId).eq("status", "tercatat");
+    const inWallets = (prev ?? []).reduce((s, m) => s + (m.type === "keluar" ? 1 : -1) * Number(m.amount), 0);
+    if (amount > inWallets) return fail(tr("Penarikan melebihi setoran lewat dompet ({amount}).", { amount: inWallets.toLocaleString("id-ID") }));
+  }
+
+  const { error } = await supabase.from("transactions").insert({
+    user_id: user.id, account_id: accountId, type: mode === "setor" ? "keluar" : "masuk", amount, occurred_at: when,
+    note: str(fd, "note").slice(0, 300) || null, status: "tercatat", source: "manual", kind: "tabungan", savings_goal_id: goalId,
+    merchant: `Tabungan: ${goal.name}`.slice(0, 120),
+  });
+  if (error) return fail(missingTable(error.message) ? tr(SAVINGS_HINT) : tr("Gagal menyimpan: {detail}", { detail: error.message }));
+  refresh();
+  return { ok: true, message: mode === "setor" ? tr("Setoran dicatat.") : tr("Penarikan dicatat.") };
+}
+
+/** Hapus satu setoran/penarikan; saldo dompet dihitung ulang. */
+export async function deleteSavingsMove(fd: FormData): Promise<void> {
+  const { supabase } = await getSession();
+  const id = str(fd, "id");
+  if (isUuid(id)) await supabase.from("transactions").delete().eq("id", id).eq("kind", "tabungan");
+  refresh();
 }

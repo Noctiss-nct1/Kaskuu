@@ -210,3 +210,45 @@ export function toCalcItems(
   }
   return insts.filter((i) => !i.archived).map((i) => ({ id: i.id, name: i.name, row: i, paid: paid.get(i.id) ?? 0 }));
 }
+
+
+// ───────────────────────── Setoran per cicilan ─────────────────────────
+
+export interface InstallmentPlan {
+  id: string;
+  name: string;
+  /** Jatuh tempo tagihan yang dituju; null bila cicilan fleksibel tanpa jatuh tempo. */
+  due: string | null;
+  /** Yang harus tersedia pada `due`: tagihan terdekat, atau seluruh tunggakan bila sudah ada yang jatuh tempo. */
+  amount: number;
+  /** Sudah jatuh tempo (atau hari ini): harus dibayar sekarang. */
+  overdue: boolean;
+  /** Setoran per hari/minggu/bulan agar `amount` terkumpul pada `due`; null bila tanpa jatuh tempo. */
+  plan: DepositPlan | null;
+}
+
+/**
+ * Untuk SETIAP cicilan yang belum lunas: berapa yang perlu disetor per hari, minggu, atau bulan agar tagihan berikutnya
+ * terkumpul tepat waktu. Dihitung untuk cicilan itu saja, tanpa mengurangi dana cicilan yang sudah ada.
+ */
+export function installmentPlans(items: CalcInstallment[], today: string): InstallmentPlan[] {
+  const out: InstallmentPlan[] = [];
+  for (const c of items) {
+    const lines = obligationLines(c, "9999-12-31");
+    if (lines.length === 0) continue;
+    const dated = lines.filter((l) => l.due).sort((a, b) => a.due!.localeCompare(b.due!));
+    if (dated.length === 0) {
+      out.push({ id: c.id, name: c.name, due: null, amount: lines.reduce((s, l) => s + l.amount, 0), overdue: false, plan: null });
+      continue;
+    }
+    const late = dated.filter((l) => l.due! <= today);
+    if (late.length > 0) {
+      const amount = late.reduce((s, l) => s + l.amount, 0);
+      out.push({ id: c.id, name: c.name, due: late[0].due, amount, overdue: true, plan: suggestDeposits(amount, today, today) });
+    } else {
+      const next = dated[0];
+      out.push({ id: c.id, name: c.name, due: next.due, amount: next.amount, overdue: false, plan: suggestDeposits(next.amount, today, next.due!) });
+    }
+  }
+  return out.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+}

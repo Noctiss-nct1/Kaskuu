@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addMonthsToDate, depositDate, depositsBy, endOfMonth, fundSufficientDate, nearestDue, obligationLines, shortfall,
-  suggestDeposits, type CalcInstallment,
+  suggestDeposits, installmentPlans, type CalcInstallment,
 } from "./installment-calc";
 import type { InstallmentRow } from "./installments";
 
@@ -154,5 +154,34 @@ describe("pembantu", () => {
     const near = nearestDue([ci("a", monthly({ due_day: 28 })), ci("b", monthly({ due_day: 20 })), ci("c", monthly({ due_day: 5 }), 500_000)]);
     expect(near).toMatchObject({ id: "b", due: "2026-12-20" });
     expect(nearestDue([])).toBeNull();
+  });
+});
+
+describe("setoran per cicilan (semua cicilan)", () => {
+  it("tiap cicilan dapat rencananya sendiri, termasuk yang jatuh temponya lebih jauh", () => {
+    const items = [
+      ci("a", monthly({ due_day: 12, start_date: "2027-01-01", tenor: 2, monthly_amount: 986_400 })),
+      ci("b", monthly({ due_day: 25, start_date: "2027-02-01", tenor: 1, monthly_amount: 300_000 })),
+    ];
+    const r = installmentPlans(items, "2026-12-19");
+    expect(r.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(r[0].due).toBe("2027-01-12");
+    expect(r[0].amount).toBe(986_400);
+    expect(r[0].plan?.perDay).toBe(Math.ceil(986_400 / 25)); // 19 Des s.d. 12 Jan = 25 hari
+    expect(r[1].due).toBe("2027-02-25");
+    expect(r[1].plan?.perDay).toBeGreaterThan(0);
+  });
+  it("tagihan yang sudah lewat → bayar sekarang, seluruh tunggakan", () => {
+    const r = installmentPlans([ci("a", monthly({ tenor: 2 }))], "2027-01-30");
+    expect(r[0].overdue).toBe(true);
+    expect(r[0].plan?.now).toBe(1_000_000);
+    expect(r[0].plan?.perDay).toBeNull();
+  });
+  it("cicilan lunas dilewati; fleksibel tanpa jatuh tempo tidak punya rencana", () => {
+    const r = installmentPlans([ci("a", monthly(), 500_000), ci("f", flex())], "2026-12-19");
+    expect(r.map((x) => x.id)).toEqual(["f"]);
+    expect(r[0].due).toBeNull();
+    expect(r[0].plan).toBeNull();
+    expect(r[0].amount).toBe(1_000_000);
   });
 });

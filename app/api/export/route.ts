@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     return [
       dayKey(t.occurred_at), fmtTime(t.occurred_at), t.type === "masuk" ? "Masuk" : "Keluar",
       t.amount, acc?.name, cat?.name, t.merchant, t.note, t.source,
-      t.kind === "transfer" ? "Transfer" : t.kind === "setoran" ? "Setoran dana cicilan" : "Biasa",
+      t.kind === "transfer" ? "Transfer" : t.kind === "setoran" ? "Setoran dana cicilan" : t.kind === "tabungan" ? "Tabungan" : "Biasa",
     ].map(csvCell).join(",");
   });
 

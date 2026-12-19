@@ -64,6 +64,34 @@ export default async function UbahTransaksi({ params }: { params: Promise<{ id: 
     );
   }
 
+  // Setoran/penarikan tabungan: dikelola dari halaman Tabungan; di sini hanya ditampilkan.
+  if (t.kind === "tabungan") {
+    return (
+      <div className="max-w-md space-y-4">
+        <Link href="/transaksi" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-600">
+          <Icon name="chevron" className="size-4 rotate-180" /> {tr("Transaksi")}
+        </Link>
+        <h1 className="text-xl font-bold">{t.type === "keluar" ? tr("Setoran tabungan") : tr("Penarikan tabungan")}</h1>
+        <section className="card" aria-label={tr("Rincian")}>
+          <p className="text-3xl font-bold tabular-nums">{rupiah(Number(t.amount))}</p>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Waktu")}</dt><dd className="font-medium">{fmtDateTime(t.occurred_at, lang)}</dd></div>
+            {t.merchant && <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Target")}</dt><dd className="text-right font-medium">{t.merchant.replace(/^Tabungan: /, "")}</dd></div>}
+            {t.note && <div className="flex justify-between gap-3"><dt className="text-slate-600">{tr("Catatan")}</dt><dd className="text-right font-medium">{t.note}</dd></div>}
+          </dl>
+          <p className="mt-3 text-xs text-slate-600">{tr("Hanya memindahkan uang antara dompet dan target tabungan; tidak dihitung sebagai pemasukan atau pengeluaran.")}</p>
+        </section>
+        {t.savings_goal_id && <Link href={`/tabungan/${t.savings_goal_id}`} className="btn-soft w-full">{tr("Buka target tabungan")}</Link>}
+        <form action={deleteTransaction} className="card">
+          <input type="hidden" name="id" value={t.id} />
+          <SubmitButton className="btn-danger w-full" pendingText="Menghapus…">
+            <Icon name="trash" className="size-4" /> {tr("Hapus")}
+          </SubmitButton>
+        </form>
+      </div>
+    );
+  }
+
   // Jejak sumber (A6): tampilkan teks asli untuk transaksi otomatis.
   let raw: Pick<RawMessage, "sender" | "subject" | "received_at" | "channel"> | null = null;
   let rawText: string | null = null;
