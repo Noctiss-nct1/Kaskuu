@@ -6,7 +6,7 @@ import { Select } from "./select";
 import { EmptyState } from "./txn-ui";
 import { one, type AllocSettings, type getInstallments } from "@/lib/data";
 import { fmtDate, rupiah } from "@/lib/format";
-import type { Period } from "@/lib/installment-calc";
+import { checkFunding, installmentPlans, toCalcItems, type Period } from "@/lib/installment-calc";
 import { REDISTRIBUTE_LABEL, simulate, targetPlan, type PlanItem, type Redistribute } from "@/lib/installment-plan";
 import { isIsoDate, summarize } from "@/lib/installments";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -44,11 +44,14 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
   const paidBy = new Map<string, number>();
   for (const p of data.payments) paidBy.set(p.installment_id, (paidBy.get(p.installment_id) ?? 0) + p.amount);
 
-  // Hanya cicilan fleksibel yang masih punya sisa: pembayarannya bebas, jadi bisa dialokasikan dan disimulasikan.
-  const flex = data.installments
-    .filter((i) => i.type === "fleksibel" && !i.archived)
+  // Cicilan fleksibel yang masih punya sisa: pembayarannya bebas, jadi bisa dialokasikan dan disimulasikan.
+  // Cicilan bulanan ikut dibagi, tetapi jadwalnya tetap; untuknya dicek cukup tidaknya bagian sebelum jatuh tempo.
+  const live = data.installments
+    .filter((i) => !i.archived)
     .map((i) => ({ i, remaining: summarize(i, paidBy.get(i.id) ?? 0, today).remaining }))
     .filter((x) => x.remaining > 0);
+  const flex = live.filter((x) => x.i.type === "fleksibel");
+  const monthly = live.filter((x) => x.i.type === "bulanan");
 
   const start = isIsoDate(one(sp.mulai)) ? one(sp.mulai)! : today;
   const mode: Redistribute = MODES.includes(one(sp.alih) as Redistribute) ? (one(sp.alih) as Redistribute) : settings.redistribute;
@@ -59,11 +62,21 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
 
   const items: PlanItem[] = flex.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0 }));
   const name = new Map(items.map((i) => [i.id, i.name]));
-  const hasPlan = items.length > 0 && (settings.total > 0);
-  const res = hasPlan ? simulate(items, settings.total, period, start, mode) : null;
-  const scenarios = hasPlan ? MODES.map((m) => ({ m, r: simulate(items, settings.total, period, start, m) })) : [];
+  // Bagian cicilan bulanan diambil dari dana yang sama, jadi simulasi fleksibel hanya memakai sisanya.
+  const monthlyAlloc = monthly.reduce((s, x) => s + (x.i.allocation ?? 0), 0);
+  const flexTotal = Math.max(0, settings.total - monthlyAlloc);
+  const hasPlan = items.length > 0 && flexTotal > 0;
+  const res = hasPlan ? simulate(items, flexTotal, period, start, mode) : null;
+  const scenarios = hasPlan ? MODES.map((m) => ({ m, r: simulate(items, flexTotal, period, start, m) })) : [];
   const base = scenarios.find((s) => s.m === "off")?.r;
   const target = Number.isInteger(targetN) && targetN >= 1 && targetN <= 3650 ? targetPlan(items, targetN) : null;
+  const monthlyChecks = (() => {
+    const plans = new Map(installmentPlans(toCalcItems(monthly.map((x) => x.i), data.payments), today).map((p) => [p.id, p]));
+    return monthly.flatMap(({ i }) => {
+      const plan = plans.get(i.id);
+      return plan && plan.due ? [{ i, plan, chk: checkFunding(plan, i.allocation ?? 0, period, today) }] : [];
+    });
+  })();
   const rowsShown = res ? (showAll ? res.rows : res.rows.slice(0, SHOWN_ROWS)) : [];
 
   return (
@@ -71,12 +84,12 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
       {back}
       <header>
         <h1 className="text-xl font-bold">{t("Alokasi & simulasi lunas")}</h1>
-        <p className="text-sm text-slate-600">{t("Atur berapa yang disisihkan tiap {period}, bagi ke cicilan fleksibel, lalu lihat kapan semuanya lunas.", { period: t(period) })}</p>
+        <p className="text-sm text-slate-600">{t("Atur berapa yang disisihkan tiap {period}, bagi ke semua cicilan, lalu lihat apakah cukup dan kapan lunas.", { period: t(period) })}</p>
       </header>
 
-      {flex.length === 0 ? (
-        <EmptyState title={t("Belum ada cicilan fleksibel yang berjalan")}>
-          {t("Alokasi dan simulasi dipakai untuk cicilan fleksibel (bayar kapan saja). Cicilan bulanan sudah punya jadwal tetap di halaman rinciannya.")}
+      {live.length === 0 ? (
+        <EmptyState title={t("Belum ada cicilan yang berjalan")}>
+          {t("Tambahkan cicilan dulu; setelah itu dana yang kamu sisihkan bisa dibagi ke semuanya di sini.")}
         </EmptyState>
       ) : (
         <div className="stagger grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -86,12 +99,45 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
               <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{t("Menyimpan alokasi butuh SQL Tahap 5. Jalankan dulu di Supabase.")}</p>
             )}
             <AllocationForm
-              period={period} total={settings.total} redistribute={settings.redistribute}
-              items={flex.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, src: badgeSource(i, data.providers) }))}
+              period={period} total={settings.total} redistribute={settings.redistribute} hasFlex={flex.length > 0}
+              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
             />
           </section>
 
           <div className="min-w-0 space-y-4">
+            {monthlyChecks.length > 0 && (
+              <section className="card space-y-3" aria-label={t("Cicilan bulanan")}>
+                <h2 className="text-sm font-semibold">{t("Cicilan bulanan: cukup sebelum jatuh tempo?")}</h2>
+                <ul className="divide-y divide-slate-100 text-sm">
+                  {monthlyChecks.map(({ i, plan, chk }) => (
+                    <li key={i.id} className="py-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{i.name}</span>
+                          <span className="block text-xs text-slate-600">
+                            {plan.overdue ? t("Tunggakan {amount} sudah jatuh tempo", { amount: rupiah(plan.amount) }) : t("Tagihan {amount} · jatuh tempo {date}", { amount: rupiah(plan.amount), date: fmtDate(plan.due!, lang) })}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block whitespace-nowrap font-semibold tabular-nums">{(i.allocation ?? 0) > 0 ? rupiah(i.allocation ?? 0) : "—"}</span>
+                          <span className="block text-xs text-slate-600">{t("per {period}", { period: t(period) })}</span>
+                        </span>
+                      </div>
+                      <p className={`mt-1 text-xs font-medium ${chk.enough ? "text-green-700" : "text-red-700"}`}>
+                        {chk.enough
+                          ? t("Cukup: terkumpul {amount} sebelum jatuh tempo.", { amount: rupiah(chk.covered) })
+                          : (i.allocation ?? 0) > 0
+                            ? t("Kurang {amount} pada jatuh tempo. Butuh minimal {need} per {period}.", { amount: rupiah(chk.shortfall), need: rupiah(chk.needed), period: t(period) })
+                            : t("Belum dialokasikan. Butuh minimal {need} per {period}.", { need: rupiah(chk.needed), period: t(period) })}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-slate-600">{t("Hanya panduan: pembayaran tetap kamu catat di rincian tiap cicilan. Hasil ini dihitung dari alokasi yang sudah disimpan.")}</p>
+              </section>
+            )}
+
+            {flex.length > 0 && (<>
             <form action="/cicilan/simulasi" className="card grid gap-3 sm:grid-cols-2" aria-label={t("Pengaturan simulasi")}>
               <div>
                 <label htmlFor="sim-start" className="label">{t("Mulai menyisihkan")}</label>
@@ -257,6 +303,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                 </div>
               </section>
             )}
+            </>)}
           </div>
         </div>
       )}

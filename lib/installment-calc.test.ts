@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addMonthsToDate, depositDate, depositsBy, endOfMonth, fundSufficientDate, nearestDue, obligationLines, shortfall,
-  suggestDeposits, installmentPlans, type CalcInstallment,
+  suggestDeposits, installmentPlans, checkFunding, type CalcInstallment, type InstallmentPlan,
 } from "./installment-calc";
 import type { InstallmentRow } from "./installments";
 
@@ -183,5 +183,32 @@ describe("setoran per cicilan (semua cicilan)", () => {
     expect(r[0].due).toBeNull();
     expect(r[0].plan).toBeNull();
     expect(r[0].amount).toBe(1_000_000);
+  });
+});
+
+describe("checkFunding", () => {
+  const plan = (over: Partial<InstallmentPlan> = {}): InstallmentPlan => ({ id: "x", name: "X", due: "2026-12-25", amount: 500_000, overdue: false, plan: null, ...over });
+  it("cukup bila setoran per hari x jumlah hari sampai jatuh tempo >= tagihan", () => {
+    // 2026-12-19 s/d 2026-12-25 = 7 setoran harian
+    const r = checkFunding(plan(), 75_000, "hari", "2026-12-19");
+    expect(r.deposits).toBe(7);
+    expect(r.covered).toBe(525_000);
+    expect(r.enough).toBe(true);
+    expect(r.shortfall).toBe(0);
+  });
+  it("kurang: menyebut kekurangan dan setoran minimal", () => {
+    const r = checkFunding(plan(), 50_000, "hari", "2026-12-19");
+    expect(r.shortfall).toBe(150_000);
+    expect(r.needed).toBe(71_429);
+    expect(r.enough).toBe(false);
+  });
+  it("tunggakan: hanya satu setoran (sekarang)", () => {
+    const r = checkFunding(plan({ overdue: true, due: "2026-12-10" }), 100_000, "minggu", "2026-12-19");
+    expect(r.deposits).toBe(1);
+    expect(r.shortfall).toBe(400_000);
+    expect(r.needed).toBe(500_000);
+  });
+  it("tanpa alokasi: kurang sebesar tagihan", () => {
+    expect(checkFunding(plan(), 0, "bulan", "2026-12-19").shortfall).toBe(500_000);
   });
 });

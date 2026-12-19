@@ -252,3 +252,26 @@ export function installmentPlans(items: CalcInstallment[], today: string): Insta
   }
   return out.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
 }
+
+// ───────────────────────── Cukup tidaknya alokasi ─────────────────────────
+
+export interface FundingCheck {
+  /** Berapa kali setoran terjadi sampai jatuh tempo (setoran pertama hari ini). */
+  deposits: number;
+  /** Yang terkumpul pada jatuh tempo bila `allocation` disetor tiap periode. */
+  covered: number;
+  /** Kekurangan pada jatuh tempo; 0 bila cukup. */
+  shortfall: number;
+  /** Setoran minimal per periode agar `plan.amount` terkumpul tepat waktu. */
+  needed: number;
+  enough: boolean;
+}
+
+/** Apakah alokasi per periode cukup untuk menutup tagihan terdekat (atau tunggakan) sebuah cicilan. */
+export function checkFunding(plan: InstallmentPlan, allocation: number, period: Period, today: string): FundingCheck {
+  const deposits = plan.due && !plan.overdue ? Math.max(1, depositsBy(today, plan.due, period)) : 1;
+  const a = Math.max(0, Math.floor(allocation));
+  const covered = a * deposits;
+  const shortfall = Math.max(0, plan.amount - covered);
+  return { deposits, covered, shortfall, needed: Math.ceil(plan.amount / deposits), enough: shortfall === 0 };
+}

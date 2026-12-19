@@ -15,6 +15,8 @@ export interface AllocItem {
   name: string;
   remaining: number;
   allocation: number;
+  /** Cicilan bulanan punya jadwal tetap; fleksibel bebas dibayar kapan saja. */
+  monthly: boolean;
   src: BadgeSource;
 }
 
@@ -23,12 +25,14 @@ const show = (d: string) => (d ? Number(d).toLocaleString("id-ID") : "");
 
 /** Dana yang disisihkan per periode dan pembagiannya ke tiap cicilan fleksibel. Menampilkan sisa yang belum dialokasikan secara langsung. */
 export function AllocationForm({
-  period: p0, total: t0, redistribute: r0, items,
+  period: p0, total: t0, redistribute: r0, items, hasFlex,
 }: {
   period: Period;
   total: number;
   redistribute: Redistribute;
   items: AllocItem[];
+  /** Pengalihan alokasi hanya berlaku untuk cicilan fleksibel. */
+  hasFlex: boolean;
 }) {
   const t = useT();
   const [period, setPeriod] = useState<string>(p0);
@@ -62,16 +66,20 @@ export function AllocationForm({
           <input type="hidden" name="total" value={total} />
           <input id="al-total" inputMode="numeric" autoComplete="off" placeholder="0" className="input" value={show(total)} onChange={(e) => setTotal(digitsOf(e.target.value))} />
         </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="al-redis" className="label">{t("Alihkan alokasi yang bebas")}</label>
-          <Select
-            id="al-redis" name="redistribute" value={redistribute} onChange={setRedistribute} title={t("Alihkan alokasi yang bebas")}
-            options={(Object.keys(REDISTRIBUTE_LABEL) as Redistribute[]).map((k) => ({ value: k, label: t(REDISTRIBUTE_LABEL[k]) }))}
-          />
-          <p className="mt-1 text-xs text-slate-600">
-            {t("Bila menyala, dana yang belum dialokasikan dan yang dilepas cicilan yang sudah lunas dipakai untuk mempercepat cicilan lain.")}
-          </p>
-        </div>
+        {hasFlex ? (
+          <div className="sm:col-span-2">
+            <label htmlFor="al-redis" className="label">{t("Alihkan alokasi yang bebas")}</label>
+            <Select
+              id="al-redis" name="redistribute" value={redistribute} onChange={setRedistribute} title={t("Alihkan alokasi yang bebas")}
+              options={(Object.keys(REDISTRIBUTE_LABEL) as Redistribute[]).map((k) => ({ value: k, label: t(REDISTRIBUTE_LABEL[k]) }))}
+            />
+            <p className="mt-1 text-xs text-slate-600">
+              {t("Bila menyala, dana yang belum dialokasikan dan yang dilepas cicilan yang sudah lunas dipakai untuk mempercepat cicilan lain.")}
+            </p>
+          </div>
+        ) : (
+          <input type="hidden" name="redistribute" value={redistribute} />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +98,7 @@ export function AllocationForm({
             <ProviderBadge src={i.src} size={36} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{i.name}</span>
-              <span className="block text-xs text-slate-600">{t("Sisa {amount}", { amount: rupiah(i.remaining) })}</span>
+              <span className="block text-xs text-slate-600">{i.monthly ? `${t("Bulanan")} · ` : ""}{t("Sisa {amount}", { amount: rupiah(i.remaining) })}</span>
             </span>
             <span className="w-32 shrink-0">
               <input type="hidden" name={`alloc_${i.id}`} value={alloc[i.id] ?? ""} />
