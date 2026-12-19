@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { saveAllocation } from "@/lib/actions";
 import { rupiah } from "@/lib/format";
-import { REDISTRIBUTE_LABEL, type Redistribute } from "@/lib/installment-plan";
+import { REDISTRIBUTE_LABEL, splitEvenly, type Redistribute } from "@/lib/installment-plan";
 import type { Period } from "@/lib/installment-calc";
 import { ActionForm, SubmitButton } from "./action-form";
 import { useT } from "./lang-provider";
@@ -40,6 +40,11 @@ export function AllocationForm({
   const totalN = total ? Number(total) : 0;
   const free = totalN - sum;
 
+  function splitRata() {
+    const parts = splitEvenly(totalN, items.map((i) => i.remaining));
+    setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
+  }
+
   return (
     <ActionForm action={saveAllocation} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -65,6 +70,13 @@ export function AllocationForm({
             {t("Bila menyala, dana yang belum dialokasikan dan yang dilepas cicilan yang sudah lunas dipakai untuk mempercepat cicilan lain.")}
           </p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={splitRata} disabled={totalN <= 0 || items.length === 0} className="btn-ghost btn-sm">
+          {t("Bagi rata")}
+        </button>
+        <span className="text-xs text-slate-600">{t("Dana dibagi sama besar ke semua cicilan; angkanya masih bisa diubah.")}</span>
       </div>
 
       <ul className="space-y-2" aria-label={t("Alokasi per cicilan")}>

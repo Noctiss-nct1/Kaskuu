@@ -156,3 +156,33 @@ export function checkAllocation(total: number, allocations: number[]): Allocatio
   if (allocated > total) return { ok: false, error: "Total alokasi melebihi dana yang disisihkan per periode." };
   return { ok: true, allocated };
 }
+
+/**
+ * Membagi `total` rata ke sejumlah cicilan. Tiap cicilan paling banyak mendapat `caps[i]` (sisanya);
+ * kelebihannya dialihkan ke cicilan lain. Sisa pembulatan (beberapa rupiah) jatuh ke cicilan paling atas.
+ */
+export function splitEvenly(total: number, caps: number[]): number[] {
+  const out = caps.map(() => 0);
+  let left = Math.max(0, Math.floor(total));
+  let open = caps.map((_, i) => i).filter((i) => caps[i] > 0);
+  while (left > 0 && open.length > 0) {
+    const share = Math.floor(left / open.length);
+    if (share === 0) {
+      for (const i of open) {
+        if (left === 0) break;
+        out[i] += 1;
+        left -= 1;
+      }
+      break;
+    }
+    let spent = 0;
+    for (const i of open) {
+      const give = Math.min(share, caps[i] - out[i]);
+      out[i] += give;
+      spent += give;
+    }
+    left -= spent;
+    open = open.filter((i) => out[i] < caps[i]);
+  }
+  return out;
+}

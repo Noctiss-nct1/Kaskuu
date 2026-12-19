@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAllocation, periodsToPayOff, simulate, targetPlan, type PlanItem } from "./installment-plan";
+import { checkAllocation, periodsToPayOff, simulate, splitEvenly, targetPlan, type PlanItem } from "./installment-plan";
 
 // Contoh dari spesifikasi: dana harian 150.000; A 1.000.000 (70.000), B 500.000 (50.000), C 200.000 (30.000)
 const items: PlanItem[] = [
@@ -137,5 +137,26 @@ describe("checkAllocation", () => {
     expect(checkAllocation(150_000, [100_000, 60_000]).ok).toBe(false);
     expect(checkAllocation(100, [-1]).ok).toBe(false);
     expect(checkAllocation(100, [1.5]).ok).toBe(false);
+  });
+});
+
+describe("splitEvenly", () => {
+  it("membagi rata 150.000 ke 3 cicilan", () => {
+    expect(splitEvenly(150_000, [1_000_000, 500_000, 200_000])).toEqual([50_000, 50_000, 50_000]);
+  });
+  it("sisa pembulatan jatuh ke cicilan paling atas", () => {
+    expect(splitEvenly(100_000, [1e6, 1e6, 1e6])).toEqual([33_334, 33_333, 33_333]);
+    expect(splitEvenly(2, [1e6, 1e6, 1e6])).toEqual([1, 1, 0]);
+  });
+  it("tidak melebihi sisa cicilan; kelebihannya dialihkan ke yang lain", () => {
+    expect(splitEvenly(150_000, [1_000_000, 500_000, 20_000])).toEqual([65_000, 65_000, 20_000]);
+  });
+  it("sisa dana dibiarkan bila semua cicilan sudah penuh", () => {
+    expect(splitEvenly(500_000, [10_000, 20_000])).toEqual([10_000, 20_000]);
+  });
+  it("cicilan tanpa sisa dilewati; dana 0 atau tanpa cicilan menghasilkan 0", () => {
+    expect(splitEvenly(90_000, [0, 1e6, 1e6])).toEqual([0, 45_000, 45_000]);
+    expect(splitEvenly(0, [1e6])).toEqual([0]);
+    expect(splitEvenly(1000, [])).toEqual([]);
   });
 });

@@ -183,6 +183,8 @@ export const cicilan: Record<string, string> = {
   "kelebihan {amount} (kurangi alokasi)": "over by {amount} (reduce allocations)",
   "belum dialokasikan {amount}": "{amount} not yet allocated",
   "Simpan alokasi": "Save allocation",
+  "Bagi rata": "Split evenly",
+  "Dana dibagi sama besar ke semua cicilan; angkanya masih bisa diubah.": "The amount is split equally across all installments; you can still edit the numbers.",
   "Tidak dialihkan": "Do not redirect",
   "Alihkan ke yang terkecil dulu": "Redirect to the smallest first",
   "Alihkan ke yang terbesar dulu": "Redirect to the largest first",
