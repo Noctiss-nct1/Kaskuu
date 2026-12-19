@@ -17,6 +17,8 @@ export interface AllocItem {
   allocation: number;
   /** Cicilan bulanan punya jadwal tetap; fleksibel bebas dibayar kapan saja. */
   monthly: boolean;
+  /** Setoran minimal per periode agar tagihan terdekat terkumpul tepat waktu; 0 bila tanpa jatuh tempo. */
+  need: number;
   src: BadgeSource;
 }
 
@@ -46,6 +48,12 @@ export function AllocationForm({
 
   function splitRata() { applySplit(splitEvenly); }
   function splitSisa() { applySplit(splitProportional); }
+  // Sebesar kebutuhan tiap cicilan; bila dana kurang, bagiannya dikecilkan sebanding (splitProportional membatasi di kebutuhan).
+  function splitSetoran() {
+    const parts = splitProportional(totalN, items.map((i) => i.need));
+    setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
+  }
+  const sumNeed = items.reduce((s, i) => s + i.need, 0);
   function applySplit(fn: (total: number, caps: number[]) => number[]) {
     const parts = fn(totalN, items.map((i) => i.remaining));
     setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
@@ -89,8 +97,17 @@ export function AllocationForm({
         <button type="button" onClick={splitSisa} disabled={totalN <= 0 || items.length === 0} className="btn-ghost btn-sm">
           {t("Bagi sesuai sisa")}
         </button>
-        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai sisa: cicilan yang sisanya lebih besar mendapat bagian lebih besar. Angkanya masih bisa diubah.")}</span>
+        <button type="button" onClick={splitSetoran} disabled={totalN <= 0 || sumNeed <= 0} className="btn-ghost btn-sm">
+          {t("Bagi sesuai setoran")}
+        </button>
+        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai sisa: cicilan yang sisanya lebih besar mendapat bagian lebih besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu. Angkanya masih bisa diubah.")}</span>
       </div>
+      {sumNeed > 0 && (
+        <p className="text-xs text-slate-600">
+          {t("Kebutuhan semua cicilan: {amount} per {period}.", { amount: rupiah(sumNeed), period: t(period) })}{" "}
+          {totalN > 0 && totalN < sumNeed ? <span className="font-medium text-red-700">{t("Dana kurang {amount} dari kebutuhan.", { amount: rupiah(sumNeed - totalN) })}</span> : null}
+        </p>
+      )}
 
       <ul className="space-y-2" aria-label={t("Alokasi per cicilan")}>
         {items.map((i) => (

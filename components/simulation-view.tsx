@@ -70,8 +70,13 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
   const scenarios = hasPlan ? MODES.map((m) => ({ m, r: simulate(items, flexTotal, period, start, m) })) : [];
   const base = scenarios.find((s) => s.m === "off")?.r;
   const target = Number.isInteger(targetN) && targetN >= 1 && targetN <= 3650 ? targetPlan(items, targetN) : null;
+  // Kebutuhan tiap cicilan: setoran minimal per periode agar tagihan terdekatnya terkumpul tepat waktu (sama seperti "Setoran per cicilan").
+  const plans = new Map(installmentPlans(toCalcItems(live.map((x) => x.i), data.payments), today).map((p) => [p.id, p]));
+  const needOf = (id: string) => {
+    const plan = plans.get(id);
+    return plan && plan.due ? checkFunding(plan, 0, period, today).needed : 0;
+  };
   const monthlyChecks = (() => {
-    const plans = new Map(installmentPlans(toCalcItems(monthly.map((x) => x.i), data.payments), today).map((p) => [p.id, p]));
     return monthly.flatMap(({ i }) => {
       const plan = plans.get(i.id);
       return plan && plan.due ? [{ i, plan, chk: checkFunding(plan, i.allocation ?? 0, period, today) }] : [];
@@ -100,7 +105,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
             )}
             <AllocationForm
               period={period} total={settings.total} redistribute={settings.redistribute} hasFlex={flex.length > 0}
-              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
+              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, need: needOf(i.id), monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
             />
           </section>
 

@@ -178,3 +178,14 @@ describe("splitProportional", () => {
     expect(splitProportional(0, [5, 5])).toEqual([0, 0]);
   });
 });
+
+describe("splitProportional untuk bagi sesuai setoran", () => {
+  it("dana cukup: tiap cicilan mendapat kebutuhannya, sisanya dibiarkan", () => {
+    expect(splitProportional(300_000, [71_429, 120_000, 0])).toEqual([71_429, 120_000, 0]);
+  });
+  it("dana kurang: dikecilkan sebanding dengan kebutuhan, jumlah pas dengan dana", () => {
+    const r = splitProportional(100_000, [60_000, 120_000, 0]);
+    expect(r).toEqual([33_333, 66_667, 0]);
+    expect(r.reduce((a, b) => a + b, 0)).toBe(100_000);
+  });
+});
