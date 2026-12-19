@@ -47,7 +47,6 @@ export function AllocationForm({
   const free = totalN - sum;
 
   function splitRata() { applySplit(splitEvenly); }
-  function splitSisa() { applySplit(splitProportional); }
   // Sebesar kebutuhan tiap cicilan; bila dana kurang, bagiannya dikecilkan sebanding (splitProportional membatasi di kebutuhan).
   function splitSetoran() {
     const parts = splitProportional(totalN, items.map((i) => i.need));
@@ -94,13 +93,10 @@ export function AllocationForm({
         <button type="button" onClick={splitRata} disabled={totalN <= 0 || items.length === 0} className="btn-ghost btn-sm">
           {t("Bagi rata")}
         </button>
-        <button type="button" onClick={splitSisa} disabled={totalN <= 0 || items.length === 0} className="btn-ghost btn-sm">
-          {t("Bagi sesuai sisa")}
-        </button>
         <button type="button" onClick={splitSetoran} disabled={totalN <= 0 || sumNeed <= 0} className="btn-ghost btn-sm">
           {t("Bagi sesuai setoran")}
         </button>
-        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai sisa: cicilan yang sisanya lebih besar mendapat bagian lebih besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu. Angkanya masih bisa diubah.")}</span>
+        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu. Angkanya masih bisa diubah.")}</span>
       </div>
       {sumNeed > 0 && (
         <p className="text-xs text-slate-600">
