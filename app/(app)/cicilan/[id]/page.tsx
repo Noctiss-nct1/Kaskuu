@@ -72,10 +72,10 @@ export default async function RincianCicilan({ params }: { params: Promise<{ id:
       <div className="stagger grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-4">
           <section className="card space-y-3" aria-label={t("Ringkasan")}>
-            <div className="grid grid-cols-3 gap-3 text-sm">
-              <div><p className="text-xs text-slate-600">{t("Total")}</p><p className="font-semibold tabular-nums">{rupiah(s.total)}</p></div>
-              <div><p className="text-xs text-slate-600">{t("Dibayar")}</p><p className="font-semibold tabular-nums text-green-700">{rupiah(s.paid)}</p></div>
-              <div><p className="text-xs text-slate-600">{t("Sisa")}</p><p className="font-semibold tabular-nums">{rupiah(s.remaining)}</p></div>
+            <div className="grid grid-cols-3 gap-2 text-[13px] sm:gap-3 sm:text-sm">
+              <div className="min-w-0"><p className="text-xs text-slate-600">{t("Total")}</p><p className="whitespace-nowrap font-semibold tabular-nums">{rupiah(s.total)}</p></div>
+              <div className="min-w-0"><p className="text-xs text-slate-600">{t("Dibayar")}</p><p className="whitespace-nowrap font-semibold tabular-nums text-green-700">{rupiah(s.paid)}</p></div>
+              <div className="min-w-0"><p className="text-xs text-slate-600">{t("Sisa")}</p><p className="whitespace-nowrap font-semibold tabular-nums">{rupiah(s.remaining)}</p></div>
             </div>
             <Progress value={s.progress} label={t("Progres pembayaran")} />
             <p className="text-xs text-slate-600">

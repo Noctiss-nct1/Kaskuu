@@ -75,9 +75,9 @@ export async function InstallmentCalculator({
           {t("Per {date}", { date: fmtDate(asOf, lang) })}{asOf === today ? ` ${t("(hari ini)")}` : past ? ` ${t("(sudah lewat)")}` : ""}
         </p>
         <VerdictBadge verdict={result.verdict} amount={result.amount} />
-        <dl className="grid grid-cols-3 gap-3 text-sm">
-          <div><dt className="text-xs text-slate-600">{t("Kewajiban")}</dt><dd className="font-semibold tabular-nums">{rupiah(result.obligation)}</dd></div>
-          <div><dt className="text-xs text-slate-600">{t("Dana cicilan")}</dt><dd className="font-semibold tabular-nums">{rupiah(result.fund)}</dd></div>
+        <dl className="grid grid-cols-3 gap-2 text-[13px] sm:gap-3 sm:text-sm">
+          <div className="min-w-0"><dt className="text-xs text-slate-600">{t("Kewajiban")}</dt><dd className="whitespace-nowrap font-semibold tabular-nums">{rupiah(result.obligation)}</dd></div>
+          <div className="min-w-0"><dt className="text-xs text-slate-600">{t("Dana cicilan")}</dt><dd className="whitespace-nowrap font-semibold tabular-nums">{rupiah(result.fund)}</dd></div>
           <div><dt className="text-xs text-slate-600">{t("Selisih")}</dt><dd className={`font-semibold tabular-nums ${result.diff < 0 ? "text-red-600" : "text-green-700"}`}>{result.diff < 0 ? "−" : result.diff > 0 ? "+" : ""}{rupiah(result.amount)}</dd></div>
         </dl>
         {!hasFund && (
