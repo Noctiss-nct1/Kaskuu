@@ -90,7 +90,15 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
   const monthlyChecks = (() => {
     return monthly.flatMap(({ i }) => {
       const plan = plans.get(i.id);
-      return plan && plan.due ? [{ i, plan, chk: checkFunding(plan, i.allocation ?? 0, period, today) }] : [];
+      if (!plan || !plan.due) return [];
+      const chk = checkFunding(plan, i.allocation ?? 0, period, today);
+      // Bila dana terbatas diisi, yang dihitung adalah perkiraan terkumpul pada jatuh tempo sesudah dana habis.
+      const proj = reserve?.r.items.find((x) => x.id === i.id)?.projected;
+      const limited = proj != null && proj < chk.covered && chk.covered >= plan.amount && proj < plan.amount;
+      const eff = proj != null && (i.allocation ?? 0) > 0
+        ? { ...chk, covered: Math.min(chk.covered, proj), shortfall: Math.max(0, plan.amount - Math.min(chk.covered, proj)), enough: Math.min(chk.covered, proj) >= plan.amount }
+        : chk;
+      return [{ i, plan, chk: eff, limited }];
     });
   })();
   const rowsShown = res ? (showAll ? res.rows : res.rows.slice(0, SHOWN_ROWS)) : [];
@@ -178,7 +186,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
               <section className="card space-y-3" aria-label={t("Cicilan bulanan")}>
                 <h2 className="text-sm font-semibold">{t("Cicilan bulanan: cukup sebelum jatuh tempo?")}</h2>
                 <ul className="divide-y divide-slate-100 text-sm">
-                  {monthlyChecks.map(({ i, plan, chk }) => (
+                  {monthlyChecks.map(({ i, plan, chk, limited }) => (
                     <li key={i.id} className="py-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <span className="min-w-0">
@@ -195,7 +203,9 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                       <p className={`mt-1 text-xs font-medium ${chk.enough ? "text-green-700" : "text-red-700"}`}>
                         {chk.enough
                           ? t("Cukup: terkumpul {amount} sebelum jatuh tempo.", { amount: rupiah(chk.covered) })
-                          : (i.allocation ?? 0) > 0
+                          : limited
+                            ? t("Dana habis sebelum jatuh tempo: terkumpul {amount}, kurang {short}.", { amount: rupiah(chk.covered), short: rupiah(chk.shortfall) })
+                            : (i.allocation ?? 0) > 0
                             ? t("Kurang {amount} pada jatuh tempo. Butuh minimal {need} per {period}.", { amount: rupiah(chk.shortfall), need: rupiah(chk.needed), period: t(period) })
                             : t("Belum dialokasikan. Butuh minimal {need} per {period}.", { need: rupiah(chk.needed), period: t(period) })}
                       </p>

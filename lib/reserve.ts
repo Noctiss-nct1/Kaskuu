@@ -17,6 +17,8 @@ export interface ReserveState {
   reserved: number;
   target: number;
   full: boolean;
+  /** Perkiraan terkumpul pada jatuh tempo (atau saat target tercapai) bila setoran terus berjalan dan dana terbatas. */
+  projected: number;
 }
 
 export interface ReserveResult {
@@ -70,7 +72,7 @@ export function reserveProgress(pool: number, start: string, today: string, peri
   const at = snap ?? take();
   const states = items.map((i) => {
     const r = at.reserved.get(i.id) ?? 0;
-    return { id: i.id, reserved: r, target: i.target, full: r >= i.target };
+    return { id: i.id, reserved: r, target: i.target, full: r >= i.target, projected: reserved.get(i.id) ?? 0 };
   });
   const spent = states.reduce((s, x) => s + x.reserved, 0);
   return { deposits: at.deposits, items: states, spent, left: at.left, lastFullDate, exhaustedOn };

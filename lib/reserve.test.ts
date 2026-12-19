@@ -44,4 +44,12 @@ describe("reserveProgress", () => {
     expect(reserveProgress(0, "2026-12-19", "2026-12-20", "hari", [hc]).spent).toBe(0);
     expect(reserveProgress(500, "2026-12-19", "2026-12-20", "hari", [{ ...hc, allocation: 0 }]).spent).toBe(0);
   });
+  it("perkiraan pada jatuh tempo memperhitungkan dana yang terbatas", () => {
+    // 100.000 per hari ke satu cicilan, jatuh tempo 5 hari lagi, tetapi dana hanya 250.000
+    const x: ReserveItem = { id: "x", allocation: 100_000, target: 500_000, due: "2026-12-23" };
+    const r = reserveProgress(250_000, "2026-12-19", "2026-12-19", "hari", [x]);
+    expect(r.items[0].reserved).toBe(100_000);
+    expect(r.items[0].projected).toBe(250_000);
+    expect(r.exhaustedOn).toBe("2026-12-21");
+  });
 });

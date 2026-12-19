@@ -209,6 +209,7 @@ export const cicilan: Record<string, string> = {
   "Dana tidak cukup untuk satu setoran penuh.": "The funds are not enough for one full deposit.",
   "Dana cukup sampai semua target tercapai.": "The funds are enough until every target is reached.",
   "Ini hitungan di layar: saldo dompet tidak berpindah. Angkanya bertambah sendiri tiap periode.": "This is an on-screen calculation: wallet balances do not move. The numbers grow by themselves each period.",
+  "Dana habis sebelum jatuh tempo: terkumpul {amount}, kurang {short}.": "The funds run out before the due date: {amount} collected, {short} short.",
   "Bagi rata": "Split evenly",
   "Bagi sesuai setoran": "Split by deposit needed",
   "Bagi rata: sama besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu. Angkanya masih bisa diubah.": "Split evenly: equal amounts. Split by deposit needed: each installment gets what it needs so its bill is covered on time. You can still edit the numbers.",
