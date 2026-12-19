@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SubmitButton } from "./action-form";
+import { clearAllocPool } from "@/lib/actions";
 import { AllocationForm } from "./allocation-form";
 import { Icon } from "./icons";
 import { Progress, badgeSource } from "./installment-ui";
@@ -179,6 +181,12 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                     : t("Dana cukup sampai semua target tercapai.")}
                 </p>
                 <p className="text-xs text-slate-600">{t("Ini hitungan di layar: saldo dompet tidak berpindah. Angkanya bertambah sendiri tiap periode.")}</p>
+                <form action={clearAllocPool} className="border-t border-slate-100 pt-3">
+                  <SubmitButton className="btn-danger btn-sm" pendingText="Menghapus…">
+                    <Icon name="trash" className="size-4" /> {t("Hapus dana")}
+                  </SubmitButton>
+                  <p className="mt-2 text-xs text-slate-600">{t("Mengosongkan dana dan tanggal mulai supaya bisa diisi ulang di atas. Alokasi tiap cicilan tidak ikut terhapus.")}</p>
+                </form>
               </section>
             )}
 

@@ -627,6 +627,13 @@ export async function saveAllocation(_: ActionState, fd: FormData): Promise<Acti
   return { ok: true, message: tr("Alokasi disimpan.") };
 }
 
+/** Kosongkan dana yang dimiliki dan tanggal mulainya (kartu "Dana yang sudah disisihkan"); alokasi per cicilan tetap. */
+export async function clearAllocPool(): Promise<void> {
+  const { supabase, user } = await getSession();
+  await supabase.from("profiles").update({ alloc_pool: 0, alloc_start: null }).eq("id", user.id);
+  refresh();
+}
+
 // ───────────────────────── Notifikasi push ─────────────────────────
 
 const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
