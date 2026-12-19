@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AllocationForm } from "./allocation-form";
 import { Icon } from "./icons";
-import { badgeSource } from "./installment-ui";
+import { Progress, badgeSource } from "./installment-ui";
 import { Select } from "./select";
 import { EmptyState } from "./txn-ui";
 import { one, type AllocSettings, type getInstallments } from "@/lib/data";
@@ -9,6 +9,7 @@ import { fmtDate, rupiah } from "@/lib/format";
 import { checkFunding, installmentPlans, toCalcItems, type Period } from "@/lib/installment-calc";
 import { REDISTRIBUTE_LABEL, simulate, targetPlan, type PlanItem, type Redistribute } from "@/lib/installment-plan";
 import { isIsoDate, summarize } from "@/lib/installments";
+import { reserveProgress } from "@/lib/reserve";
 import { getLang, getT } from "@/lib/i18n/server";
 
 const MODES: Redistribute[] = ["off", "kecil", "besar"];
@@ -76,6 +77,16 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
     const plan = plans.get(id);
     return plan && plan.due ? checkFunding(plan, 0, period, today).needed : 0;
   };
+  // Dana yang dimiliki disisihkan otomatis tiap periode sejak tanggal mulai; keadaannya dihitung dari tanggal hari ini.
+  const reserve = settings.poolReady && settings.pool > 0 && settings.start
+    ? (() => {
+        const rItems = live.flatMap(({ i }) => {
+          const plan = plans.get(i.id);
+          return plan && (i.allocation ?? 0) > 0 ? [{ id: i.id, name: i.name, allocation: i.allocation ?? 0, target: plan.amount, due: plan.due }] : [];
+        });
+        return rItems.length > 0 ? { rItems, r: reserveProgress(settings.pool, settings.start!, today, period, rItems) } : null;
+      })()
+    : null;
   const monthlyChecks = (() => {
     return monthly.flatMap(({ i }) => {
       const plan = plans.get(i.id);
@@ -105,11 +116,64 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
             )}
             <AllocationForm
               period={period} total={settings.total} redistribute={settings.redistribute} hasFlex={flex.length > 0}
+              pool={settings.pool} start={settings.start} poolReady={settings.poolReady} today={today}
               items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, need: needOf(i.id), monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
             />
           </section>
 
           <div className="min-w-0 space-y-4">
+            {reserve && (
+              <section className="card space-y-3" aria-label={t("Dana yang sudah disisihkan")}>
+                <h2 className="text-sm font-semibold">{t("Dana yang sudah disisihkan")}</h2>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-600">{t("Sudah disisihkan")}</p>
+                    <p className="whitespace-nowrap text-lg font-bold tabular-nums">{rupiah(reserve.r.spent)}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-600">{t("Sisa dana")}</p>
+                    <p className="whitespace-nowrap text-lg font-bold tabular-nums">{rupiah(reserve.r.left)}</p>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-600">
+                  {settings.start && settings.start > today
+                    ? t("Dana {amount} mulai disisihkan {date}.", { amount: rupiah(settings.pool), date: fmtDate(settings.start, lang) })
+                    : t("Dana {amount} · mulai {date} · {n} {unit} berjalan", { amount: rupiah(settings.pool), date: fmtDate(settings.start!, lang), n: reserve.r.deposits, unit: unit(reserve.r.deposits, period) })}
+                </p>
+                <ul className="divide-y divide-slate-100 text-sm">
+                  {reserve.rItems.map((it) => {
+                    const st = reserve.r.items.find((x) => x.id === it.id)!;
+                    return (
+                      <li key={it.id} className="space-y-1.5 py-2.5">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate font-medium">{it.name}</span>
+                          <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">
+                            <span className="text-sm font-semibold text-slate-900">{rupiah(st.reserved)}</span> / {rupiah(st.target)}
+                          </span>
+                        </div>
+                        <Progress value={st.target > 0 ? st.reserved / st.target : 0} label={it.name} />
+                        <p className="text-xs text-slate-600">
+                          {st.full
+                            ? t("Target tercapai.")
+                            : it.due
+                              ? (it.due <= today ? t("Sudah jatuh tempo {date}.", { date: fmtDate(it.due, lang) }) : t("Jatuh tempo {date}", { date: fmtDate(it.due, lang) }))
+                              : t("Tanpa jatuh tempo")}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className={`text-xs font-medium ${reserve.r.exhaustedOn ? "text-amber-800" : "text-green-700"}`}>
+                  {reserve.r.exhaustedOn
+                    ? (reserve.r.lastFullDate
+                        ? t("Dana cukup untuk setoran penuh sampai {date}; setelah itu habis.", { date: fmtDate(reserve.r.lastFullDate, lang) })
+                        : t("Dana tidak cukup untuk satu setoran penuh."))
+                    : t("Dana cukup sampai semua target tercapai.")}
+                </p>
+                <p className="text-xs text-slate-600">{t("Ini hitungan di layar: saldo dompet tidak berpindah. Angkanya bertambah sendiri tiap periode.")}</p>
+              </section>
+            )}
+
             {monthlyChecks.length > 0 && (
               <section className="card space-y-3" aria-label={t("Cicilan bulanan")}>
                 <h2 className="text-sm font-semibold">{t("Cicilan bulanan: cukup sebelum jatuh tempo?")}</h2>

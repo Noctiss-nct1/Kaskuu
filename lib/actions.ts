@@ -7,7 +7,7 @@ import { encryptText } from "./crypto";
 import { getSession } from "./data";
 import { dayKey, fromLocalInput } from "./format";
 import { getT } from "./i18n/server";
-import { parseInstallment, parseRupiah, summarize, type InstallmentRow } from "./installments";
+import { isIsoDate, parseInstallment, parseRupiah, summarize, type InstallmentRow } from "./installments";
 import { checkAllocation } from "./installment-plan";
 import { checkGoal } from "./savings";
 import { PROVIDER_BY_KEY, isSafeLogoData } from "./providers";
@@ -595,11 +595,29 @@ export async function saveAllocation(_: ActionState, fd: FormData): Promise<Acti
   const check = checkAllocation(total, allocations.map((a) => a.amount));
   if (!check.ok) return fail(tr(check.error));
 
+  // Dana yang dimiliki dan tanggal mulai: hanya dikirim bila formulirnya menampilkan kolom itu.
+  const hasPool = fd.has("pool");
+  let pool = 0;
+  let poolStart: string | null = null;
+  if (hasPool) {
+    const p = parseRupiah(str(fd, "pool"), true);
+    if (p === null) return fail(tr("Dana yang dimiliki tidak valid."));
+    pool = p;
+    const st = str(fd, "pool_start");
+    if (st && !isIsoDate(st)) return fail(tr("Tanggal mulai tidak valid."));
+    poolStart = pool > 0 ? (st || dayKey(new Date())) : (st || null);
+  }
+
   const { error } = await supabase
     .from("profiles")
     .update({ alloc_period: period, alloc_total: total, alloc_redistribute: redistribute })
     .eq("id", user.id);
   if (error) return fail(/column|schema cache/i.test(error.message) ? tr("Fitur ini butuh pembaruan database (SQL Tahap 5) yang belum dijalankan.") : error.message);
+
+  if (hasPool) {
+    const { error: pe } = await supabase.from("profiles").update({ alloc_pool: pool, alloc_start: poolStart }).eq("id", user.id);
+    if (pe) return fail(/column|schema cache/i.test(pe.message) ? tr("Dana yang dimiliki butuh pembaruan database (SQL Dana disisihkan) yang belum dijalankan.") : pe.message);
+  }
 
   for (const a of allocations) {
     const { error: e } = await supabase.from("installments").update({ allocation: a.amount }).eq("id", a.id);

@@ -156,18 +156,28 @@ export interface AllocSettings {
   redistribute: "off" | "kecil" | "besar";
   /** false bila kolomnya belum ada di database (SQL Tahap 5 belum dijalankan). */
   ready: boolean;
+  /** Dana yang dimiliki untuk disisihkan otomatis, dan tanggal mulainya (null bila belum diisi). */
+  pool: number;
+  start: string | null;
+  /** false bila kolom dana/tanggal mulai belum ada di database (SQL "dana-disisihkan" belum dijalankan). */
+  poolReady: boolean;
 }
 
 /** Pengaturan dana yang disisihkan untuk melunasi cicilan fleksibel. */
 export const getAllocSettings = cache(async (): Promise<AllocSettings> => {
   const { supabase, user } = await getSession();
   const { data, error } = await supabase.from("profiles").select("alloc_period,alloc_total,alloc_redistribute").eq("id", user.id).maybeSingle();
-  if (error || !data) return { period: "hari", total: 0, redistribute: "off", ready: false };
+  if (error || !data) return { period: "hari", total: 0, redistribute: "off", ready: false, pool: 0, start: null, poolReady: false };
+  const extra = await supabase.from("profiles").select("alloc_pool,alloc_start").eq("id", user.id).maybeSingle();
+  const poolRow = extra.error ? null : extra.data;
   return {
     period: data.alloc_period as AllocSettings["period"],
     total: Number(data.alloc_total),
     redistribute: data.alloc_redistribute as AllocSettings["redistribute"],
     ready: true,
+    pool: poolRow ? Number(poolRow.alloc_pool) : 0,
+    start: poolRow?.alloc_start ? String(poolRow.alloc_start) : null,
+    poolReady: poolRow != null,
   };
 });
 

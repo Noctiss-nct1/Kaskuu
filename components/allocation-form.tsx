@@ -27,7 +27,7 @@ const show = (d: string) => (d ? Number(d).toLocaleString("id-ID") : "");
 
 /** Dana yang disisihkan per periode dan pembagiannya ke tiap cicilan fleksibel. Menampilkan sisa yang belum dialokasikan secara langsung. */
 export function AllocationForm({
-  period: p0, total: t0, redistribute: r0, items, hasFlex,
+  period: p0, total: t0, redistribute: r0, items, hasFlex, pool: pool0, start: start0, poolReady, today,
 }: {
   period: Period;
   total: number;
@@ -35,11 +35,18 @@ export function AllocationForm({
   items: AllocItem[];
   /** Pengalihan alokasi hanya berlaku untuk cicilan fleksibel. */
   hasFlex: boolean;
+  /** Dana yang dimiliki dan tanggal mulai menyisihkan (kartu "Dana yang sudah disisihkan"). */
+  pool: number;
+  start: string | null;
+  poolReady: boolean;
+  today: string;
 }) {
   const t = useT();
   const [period, setPeriod] = useState<string>(p0);
   const [redistribute, setRedistribute] = useState<string>(r0);
   const [total, setTotal] = useState(t0 ? String(t0) : "");
+  const [pool, setPool] = useState(pool0 ? String(pool0) : "");
+  const [poolStart, setPoolStart] = useState(start0 ?? today);
   const [alloc, setAlloc] = useState<Record<string, string>>(() => Object.fromEntries(items.map((i) => [i.id, i.allocation ? String(i.allocation) : ""])));
 
   const sum = Object.values(alloc).reduce((s, v) => s + (v ? Number(v) : 0), 0);
@@ -49,7 +56,10 @@ export function AllocationForm({
   function splitRata() { applySplit(splitEvenly); }
   // Sebesar kebutuhan tiap cicilan; bila dana kurang, bagiannya dikecilkan sebanding (splitProportional membatasi di kebutuhan).
   function splitSetoran() {
-    const parts = splitProportional(totalN, items.map((i) => i.need));
+    // Dana per periode kosong: pakai total kebutuhan semua cicilan.
+    const budget = totalN > 0 ? totalN : sumNeed;
+    if (totalN <= 0) setTotal(String(sumNeed));
+    const parts = splitProportional(budget, items.map((i) => i.need));
     setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
   }
   const sumNeed = items.reduce((s, i) => s + i.need, 0);
@@ -73,6 +83,24 @@ export function AllocationForm({
           <input type="hidden" name="total" value={total} />
           <input id="al-total" inputMode="numeric" autoComplete="off" placeholder="0" className="input" value={show(total)} onChange={(e) => setTotal(digitsOf(e.target.value))} />
         </div>
+        {poolReady ? (
+          <>
+            <div>
+              <label htmlFor="al-pool" className="label">{t("Dana yang dimiliki (Rp)")}</label>
+              <input type="hidden" name="pool" value={pool} />
+              <input id="al-pool" inputMode="numeric" autoComplete="off" placeholder="0" className="input" value={show(pool)} onChange={(e) => setPool(digitsOf(e.target.value))} />
+            </div>
+            <div>
+              <label htmlFor="al-pool-start" className="label">{t("Mulai menyisihkan tanggal")}</label>
+              <input id="al-pool-start" name="pool_start" type="date" className="input" value={poolStart} onChange={(e) => setPoolStart(e.target.value)} />
+            </div>
+            <p className="-mt-1 text-xs text-slate-600 sm:col-span-2">
+              {t("Dana ini disisihkan otomatis tiap periode sesuai alokasi di bawah, mulai tanggal itu. Hasilnya tampil di kartu Dana yang sudah disisihkan.")}
+            </p>
+          </>
+        ) : (
+          <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 sm:col-span-2">{t("Kolom dana yang dimiliki butuh SQL Dana disisihkan. Jalankan dulu di Supabase.")}</p>
+        )}
         {hasFlex ? (
           <div className="sm:col-span-2">
             <label htmlFor="al-redis" className="label">{t("Alihkan alokasi yang bebas")}</label>
@@ -93,7 +121,7 @@ export function AllocationForm({
         <button type="button" onClick={splitRata} disabled={totalN <= 0 || items.length === 0} className="btn-ghost btn-sm">
           {t("Bagi rata")}
         </button>
-        <button type="button" onClick={splitSetoran} disabled={totalN <= 0 || sumNeed <= 0} className="btn-ghost btn-sm">
+        <button type="button" onClick={splitSetoran} disabled={sumNeed <= 0} className="btn-ghost btn-sm">
           {t("Bagi sesuai setoran")}
         </button>
         <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu. Angkanya masih bisa diubah.")}</span>
