@@ -202,6 +202,7 @@ alter table public.profiles add column if not exists alloc_total bigint not null
 alter table public.profiles add column if not exists alloc_redistribute text not null default 'off' check (alloc_redistribute in ('off', 'kecil', 'besar'));
 alter table public.profiles add column if not exists alloc_pool bigint not null default 0 check (alloc_pool >= 0);
 alter table public.profiles add column if not exists alloc_start date;
+alter table public.profiles add column if not exists alloc_end date;
 
 -- Langganan notifikasi push (satu baris per perangkat/browser yang mengaktifkannya).
 create table if not exists public.push_subscriptions (

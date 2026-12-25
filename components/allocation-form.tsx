@@ -4,9 +4,10 @@ import { useState } from "react";
 import { saveAllocation } from "@/lib/actions";
 import { rupiah } from "@/lib/format";
 import { REDISTRIBUTE_LABEL, splitEvenly, splitProportional, type Redistribute } from "@/lib/installment-plan";
-import { neededPerPeriod, type Period } from "@/lib/installment-calc";
+import { depositsBy, effectiveDue, neededPerPeriod, type Period } from "@/lib/installment-calc";
+import { fmtDate } from "@/lib/format";
 import { ActionForm, SubmitButton } from "./action-form";
-import { useT } from "./lang-provider";
+import { useLang, useT } from "./lang-provider";
 import { ProviderBadge, type BadgeSource } from "./provider-badge";
 import { Select } from "./select";
 
@@ -27,7 +28,7 @@ const show = (d: string) => (d ? Number(d).toLocaleString("id-ID") : "");
 
 /** Dana yang disisihkan per periode dan pembagiannya ke tiap cicilan fleksibel. Menampilkan sisa yang belum dialokasikan secara langsung. */
 export function AllocationForm({
-  period: p0, total: t0, redistribute: r0, items, hasFlex, pool: pool0, start: start0, poolReady, today,
+  period: p0, total: t0, redistribute: r0, items, hasFlex, pool: pool0, start: start0, poolReady, end: end0, endReady, today,
 }: {
   period: Period;
   total: number;
@@ -39,14 +40,19 @@ export function AllocationForm({
   pool: number;
   start: string | null;
   poolReady: boolean;
+  /** Tanggal selesai menyisihkan (opsional); endReady false bila SQL-nya belum dijalankan. */
+  end: string | null;
+  endReady: boolean;
   today: string;
 }) {
   const t = useT();
+  const lang = useLang();
   const [period, setPeriod] = useState<string>(p0);
   const [redistribute, setRedistribute] = useState<string>(r0);
   const [total, setTotal] = useState(t0 ? String(t0) : "");
   const [pool, setPool] = useState(pool0 ? String(pool0) : "");
   const [poolStart, setPoolStart] = useState(start0 ?? today);
+  const [poolEnd, setPoolEnd] = useState(end0 ?? "");
   const [alloc, setAlloc] = useState<Record<string, string>>(() => Object.fromEntries(items.map((i) => [i.id, i.allocation ? String(i.allocation) : ""])));
 
   const sum = Object.values(alloc).reduce((s, v) => s + (v ? Number(v) : 0), 0);
@@ -54,7 +60,10 @@ export function AllocationForm({
   const free = totalN - sum;
 
   // Kebutuhan dihitung dari periode dan tanggal mulai yang sedang diisi, jadi langsung berubah saat keduanya diubah.
-  const needs = items.map((i) => (i.bill ? neededPerPeriod(i.bill, period as Period, poolStart || today) : 0));
+  const from = poolStart || today;
+  const endBad = !!poolEnd && poolEnd < from;
+  const endUse = poolEnd && !endBad ? poolEnd : null;
+  const needs = items.map((i) => (i.bill ? neededPerPeriod({ ...i.bill, due: i.bill.overdue ? i.bill.due : effectiveDue(i.bill.due, endUse) }, period as Period, from) : 0));
   const sumNeed = needs.reduce((s, n) => s + n, 0);
 
   function splitRata() { applySplit(splitEvenly); }
@@ -98,6 +107,20 @@ export function AllocationForm({
               <label htmlFor="al-pool-start" className="label">{t("Mulai menyisihkan tanggal")}</label>
               <input id="al-pool-start" name="pool_start" type="date" className="input" value={poolStart} onChange={(e) => setPoolStart(e.target.value)} />
             </div>
+            {endReady ? (
+              <div className="sm:col-span-2">
+                <label htmlFor="al-pool-end" className="label">{t("Selesai menyisihkan tanggal (opsional)")}</label>
+                <input id="al-pool-end" name="pool_end" type="date" className="input" min={from} value={poolEnd} onChange={(e) => setPoolEnd(e.target.value)} />
+                {endBad && <p className="mt-1 text-xs text-red-700">{t("Tanggal selesai tidak boleh sebelum tanggal mulai.")}</p>}
+                {endUse && (
+                  <p className="mt-1 text-xs text-slate-600">
+                    {t("Menyisihkan {from} sampai {to} ({n} {unit}). Semua cicilan harus terkumpul paling lambat pada tanggal itu.", { from: fmtDate(from, lang), to: fmtDate(endUse, lang), n: depositsBy(from, endUse, period as Period), unit: t(period) })}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 sm:col-span-2">{t("Kolom tanggal selesai butuh SQL Tanggal selesai. Jalankan dulu di Supabase.")}</p>
+            )}
             <p className="-mt-1 text-xs text-slate-600 sm:col-span-2">
               {t("Tanggal mulai dipakai untuk menghitung kebutuhan tiap cicilan (tanggal mulai dan jatuh tempo sama-sama dihitung). Bila dana diisi, dana itu disisihkan otomatis tiap periode sesuai alokasi di bawah dan hasilnya tampil di kartu Dana yang sudah disisihkan.")}
             </p>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addMonthsToDate, depositDate, depositsBy, endOfMonth, fundSufficientDate, nearestDue, obligationLines, shortfall,
-  suggestDeposits, installmentPlans, checkFunding, neededPerPeriod, type CalcInstallment, type InstallmentPlan,
+  suggestDeposits, installmentPlans, checkFunding, neededPerPeriod, effectiveDue, type CalcInstallment, type InstallmentPlan,
 } from "./installment-calc";
 import type { InstallmentRow } from "./installments";
 
@@ -232,5 +232,21 @@ describe("neededPerPeriod dan tanggal mulai", () => {
     const plan: InstallmentPlan = { id: "k", name: "K", due: "2027-01-21", amount: 1_272_770, overdue: false, plan: null };
     expect(checkFunding(plan, 0, "hari", "2026-12-25", "2026-12-23").deposits).toBe(30);
     expect(checkFunding(plan, 0, "hari", "2026-12-25").deposits).toBe(28);
+  });
+});
+
+describe("effectiveDue (tanggal selesai menyisihkan)", () => {
+  it("memakai yang lebih awal antara jatuh tempo dan tanggal selesai", () => {
+    expect(effectiveDue("2027-02-01", "2027-01-21")).toBe("2027-01-21");
+    expect(effectiveDue("2027-01-14", "2027-01-21")).toBe("2027-01-14");
+  });
+  it("tanpa tanggal selesai: jatuh tempo; tanpa jatuh tempo: tanggal selesai", () => {
+    expect(effectiveDue("2027-02-01", null)).toBe("2027-02-01");
+    expect(effectiveDue(null, "2027-01-21")).toBe("2027-01-21");
+    expect(effectiveDue(null, null)).toBeNull();
+  });
+  it("Paylater jatuh tempo 1 Feb, selesai 21 Jan, mulai 23 Des: 30 hari", () => {
+    const due = effectiveDue("2027-02-01", "2027-01-21");
+    expect(neededPerPeriod({ amount: 54_400, due, overdue: false }, "hari", "2026-12-23")).toBe(1_814);
   });
 });

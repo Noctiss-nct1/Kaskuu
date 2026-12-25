@@ -608,6 +608,15 @@ export async function saveAllocation(_: ActionState, fd: FormData): Promise<Acti
     poolStart = pool > 0 ? (st || dayKey(new Date())) : (st || null);
   }
 
+  // Tanggal selesai menyisihkan (boleh kosong); tidak boleh sebelum tanggal mulai.
+  const hasEnd = fd.has("pool_end");
+  const poolEnd = hasEnd ? str(fd, "pool_end") || null : null;
+  if (poolEnd) {
+    if (!isIsoDate(poolEnd)) return fail(tr("Tanggal selesai tidak valid."));
+    const from = hasPool ? poolStart : null;
+    if (from && poolEnd < from) return fail(tr("Tanggal selesai tidak boleh sebelum tanggal mulai."));
+  }
+
   const { error } = await supabase
     .from("profiles")
     .update({ alloc_period: period, alloc_total: total, alloc_redistribute: redistribute })
@@ -617,6 +626,11 @@ export async function saveAllocation(_: ActionState, fd: FormData): Promise<Acti
   if (hasPool) {
     const { error: pe } = await supabase.from("profiles").update({ alloc_pool: pool, alloc_start: poolStart }).eq("id", user.id);
     if (pe) return fail(/column|schema cache/i.test(pe.message) ? tr("Dana yang dimiliki butuh pembaruan database (SQL Dana disisihkan) yang belum dijalankan.") : pe.message);
+  }
+
+  if (hasEnd) {
+    const { error: ee } = await supabase.from("profiles").update({ alloc_end: poolEnd }).eq("id", user.id);
+    if (ee) return fail(/column|schema cache/i.test(ee.message) ? tr("Tanggal selesai butuh pembaruan database (SQL Tanggal selesai) yang belum dijalankan.") : ee.message);
   }
 
   for (const a of allocations) {

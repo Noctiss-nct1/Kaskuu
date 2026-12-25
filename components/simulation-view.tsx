@@ -8,7 +8,7 @@ import { Select } from "./select";
 import { EmptyState } from "./txn-ui";
 import { one, type AllocSettings, type getInstallments } from "@/lib/data";
 import { fmtDate, rupiah } from "@/lib/format";
-import { checkFunding, installmentPlans, toCalcItems, type Period } from "@/lib/installment-calc";
+import { checkFunding, effectiveDue, installmentPlans, toCalcItems, type Period } from "@/lib/installment-calc";
 import { REDISTRIBUTE_LABEL, simulate, targetPlan, type PlanItem, type Redistribute } from "@/lib/installment-plan";
 import { isIsoDate, summarize } from "@/lib/installments";
 import { reserveProgress } from "@/lib/reserve";
@@ -77,12 +77,15 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
   const plans = new Map(installmentPlans(toCalcItems(live.map((x) => x.i), data.payments), today).map((p) => [p.id, p]));
   // Hitungan kebutuhan mengikuti tanggal mulai yang tersimpan (bukan hari ini), supaya cocok dengan rencana menyisihkan.
   const calcStart = settings.poolReady && settings.start ? settings.start : today;
+  // Tanggal selesai menyisihkan (opsional): semua cicilan harus terkumpul paling lambat pada tanggal itu.
+  const endDate = settings.endReady && settings.end && settings.end >= calcStart ? settings.end : null;
+  const dueFor = (p: { due: string | null; overdue: boolean }) => (p.overdue ? p.due : effectiveDue(p.due, endDate));
   // Dana yang dimiliki disisihkan otomatis tiap periode sejak tanggal mulai; keadaannya dihitung dari tanggal hari ini.
   const reserve = settings.poolReady && settings.pool > 0 && settings.start
     ? (() => {
         const rItems = live.flatMap(({ i }) => {
           const plan = plans.get(i.id);
-          return plan && (i.allocation ?? 0) > 0 ? [{ id: i.id, name: i.name, allocation: i.allocation ?? 0, target: plan.amount, due: plan.due }] : [];
+          return plan && (i.allocation ?? 0) > 0 ? [{ id: i.id, name: i.name, allocation: i.allocation ?? 0, target: plan.amount, due: dueFor(plan) }] : [];
         });
         return rItems.length > 0 ? { rItems, r: reserveProgress(settings.pool, settings.start!, today, period, rItems) } : null;
       })()
@@ -91,14 +94,15 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
     return monthly.flatMap(({ i }) => {
       const plan = plans.get(i.id);
       if (!plan || !plan.due) return [];
-      const chk = checkFunding(plan, i.allocation ?? 0, period, today, calcStart);
+      const stop = dueFor(plan)!;
+      const chk = checkFunding({ ...plan, due: stop }, i.allocation ?? 0, period, today, calcStart);
       // Bila dana terbatas diisi, yang dihitung adalah perkiraan terkumpul pada jatuh tempo sesudah dana habis.
       const proj = reserve?.r.items.find((x) => x.id === i.id)?.projected;
       const limited = proj != null && proj < chk.covered && chk.covered >= plan.amount && proj < plan.amount;
       const eff = proj != null && (i.allocation ?? 0) > 0
         ? { ...chk, covered: Math.min(chk.covered, proj), shortfall: Math.max(0, plan.amount - Math.min(chk.covered, proj)), enough: Math.min(chk.covered, proj) >= plan.amount }
         : chk;
-      return [{ i, plan, chk: eff, limited }];
+      return [{ i, plan, stop, chk: eff, limited }];
     });
   })();
   const rowsShown = res ? (showAll ? res.rows : res.rows.slice(0, SHOWN_ROWS)) : [];
@@ -124,7 +128,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
             )}
             <AllocationForm
               period={period} total={settings.total} redistribute={settings.redistribute} hasFlex={flex.length > 0}
-              pool={settings.pool} start={settings.start} poolReady={settings.poolReady} today={today}
+              pool={settings.pool} start={settings.start} poolReady={settings.poolReady} end={settings.end} endReady={settings.endReady} today={today}
               items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, bill: plans.get(i.id) ? { amount: plans.get(i.id)!.amount, due: plans.get(i.id)!.due, overdue: plans.get(i.id)!.overdue } : null, monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
             />
           </section>
@@ -147,6 +151,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                   {settings.start && settings.start > today
                     ? t("Dana {amount} mulai disisihkan {date}.", { amount: rupiah(settings.pool), date: fmtDate(settings.start, lang) })
                     : t("Dana {amount} · mulai {date} · {n} {unit} berjalan", { amount: rupiah(settings.pool), date: fmtDate(settings.start!, lang), n: reserve.r.deposits, unit: unit(reserve.r.deposits, period) })}
+                  {endDate ? ` · ${t("selesai {date}", { date: fmtDate(endDate, lang) })}` : ""}
                 </p>
                 <ul className="divide-y divide-slate-100 text-sm">
                   {reserve.rItems.map((it) => {
@@ -163,8 +168,8 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                         <p className="text-xs text-slate-600">
                           {st.full
                             ? t("Target tercapai.")
-                            : it.due
-                              ? (it.due <= today ? t("Sudah jatuh tempo {date}.", { date: fmtDate(it.due, lang) }) : t("Jatuh tempo {date}", { date: fmtDate(it.due, lang) }))
+                            : plans.get(it.id)?.due
+                              ? (plans.get(it.id)!.due! <= today ? t("Sudah jatuh tempo {date}.", { date: fmtDate(plans.get(it.id)!.due!, lang) }) : t("Jatuh tempo {date}", { date: fmtDate(plans.get(it.id)!.due!, lang) }))
                               : t("Tanpa jatuh tempo")}
                         </p>
                       </li>
@@ -192,7 +197,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
               <section className="card space-y-3" aria-label={t("Cicilan bulanan")}>
                 <h2 className="text-sm font-semibold">{t("Cicilan bulanan: cukup sebelum jatuh tempo?")}</h2>
                 <ul className="divide-y divide-slate-100 text-sm">
-                  {monthlyChecks.map(({ i, plan, chk, limited }) => (
+                  {monthlyChecks.map(({ i, plan, stop, chk, limited }) => (
                     <li key={i.id} className="py-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <span className="min-w-0">
@@ -208,7 +213,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                       </div>
                       {!plan.overdue && (
                         <p className="mt-0.5 text-xs text-slate-600">
-                          {t("Disisihkan {from} sampai {to} · {n} {unit}", { from: fmtDate(calcStart, lang), to: fmtDate(plan.due!, lang), n: chk.deposits, unit: unit(chk.deposits, period) })}
+                          {t("Disisihkan {from} sampai {to} · {n} {unit}", { from: fmtDate(calcStart, lang), to: fmtDate(stop, lang), n: chk.deposits, unit: unit(chk.deposits, period) })}
                         </p>
                       )}
                       <p className={`mt-1 text-xs font-medium ${chk.enough ? "text-green-700" : "text-red-700"}`}>

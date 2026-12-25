@@ -267,6 +267,13 @@ export interface FundingCheck {
   enough: boolean;
 }
 
+/** Jatuh tempo yang dipakai untuk menghitung: yang lebih awal antara jatuh tempo tagihan dan tanggal selesai menyisihkan. */
+export function effectiveDue(due: string | null, end: string | null): string | null {
+  if (!end) return due;
+  if (!due) return end;
+  return due < end ? due : end;
+}
+
 /**
  * Setoran minimal per periode agar `bill.amount` terkumpul pada `bill.due`, bila menyisihkan mulai `start`
  * (tanggal mulai dan jatuh tempo sama-sama dihitung sebagai hari menyisihkan). 0 bila tanpa jatuh tempo.
