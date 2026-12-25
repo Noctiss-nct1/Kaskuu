@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addMonthsToDate, depositDate, depositsBy, endOfMonth, fundSufficientDate, nearestDue, obligationLines, shortfall,
-  suggestDeposits, installmentPlans, checkFunding, type CalcInstallment, type InstallmentPlan,
+  suggestDeposits, installmentPlans, checkFunding, neededPerPeriod, type CalcInstallment, type InstallmentPlan,
 } from "./installment-calc";
 import type { InstallmentRow } from "./installments";
 
@@ -210,5 +210,27 @@ describe("checkFunding", () => {
   });
   it("tanpa alokasi: kurang sebesar tagihan", () => {
     expect(checkFunding(plan(), 0, "bulan", "2026-12-19").shortfall).toBe(500_000);
+  });
+});
+
+describe("neededPerPeriod dan tanggal mulai", () => {
+  const kredivo = { amount: 1_272_770, due: "2027-01-21", overdue: false };
+  it("mulai 23 Des s/d 21 Jan = 30 hari", () => {
+    expect(neededPerPeriod(kredivo, "hari", "2026-12-23")).toBe(42_426);
+  });
+  it("mulai 25 Des s/d 21 Jan = 28 hari", () => {
+    expect(neededPerPeriod(kredivo, "hari", "2026-12-25")).toBe(45_457);
+  });
+  it("per minggu dari 23 Des: setoran 23, 30 Des, 6, 13, 20 Jan = 5 kali", () => {
+    expect(neededPerPeriod(kredivo, "minggu", "2026-12-23")).toBe(254_554);
+  });
+  it("tunggakan: satu setoran; tanpa jatuh tempo: 0", () => {
+    expect(neededPerPeriod({ amount: 90_000, due: "2026-12-10", overdue: true }, "hari", "2026-12-01")).toBe(90_000);
+    expect(neededPerPeriod({ amount: 90_000, due: null, overdue: false }, "hari", "2026-12-01")).toBe(0);
+  });
+  it("checkFunding memakai tanggal mulai bila diberikan", () => {
+    const plan: InstallmentPlan = { id: "k", name: "K", due: "2027-01-21", amount: 1_272_770, overdue: false, plan: null };
+    expect(checkFunding(plan, 0, "hari", "2026-12-25", "2026-12-23").deposits).toBe(30);
+    expect(checkFunding(plan, 0, "hari", "2026-12-25").deposits).toBe(28);
   });
 });

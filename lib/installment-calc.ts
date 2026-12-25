@@ -267,9 +267,19 @@ export interface FundingCheck {
   enough: boolean;
 }
 
+/**
+ * Setoran minimal per periode agar `bill.amount` terkumpul pada `bill.due`, bila menyisihkan mulai `start`
+ * (tanggal mulai dan jatuh tempo sama-sama dihitung sebagai hari menyisihkan). 0 bila tanpa jatuh tempo.
+ */
+export function neededPerPeriod(bill: { amount: number; due: string | null; overdue: boolean }, period: Period, start: string): number {
+  if (!bill.due) return 0;
+  const deposits = bill.overdue ? 1 : Math.max(1, depositsBy(start, bill.due, period));
+  return Math.ceil(bill.amount / deposits);
+}
+
 /** Apakah alokasi per periode cukup untuk menutup tagihan terdekat (atau tunggakan) sebuah cicilan. */
-export function checkFunding(plan: InstallmentPlan, allocation: number, period: Period, today: string): FundingCheck {
-  const deposits = plan.due && !plan.overdue ? Math.max(1, depositsBy(today, plan.due, period)) : 1;
+export function checkFunding(plan: InstallmentPlan, allocation: number, period: Period, today: string, start: string = today): FundingCheck {
+  const deposits = plan.due && !plan.overdue ? Math.max(1, depositsBy(start, plan.due, period)) : 1;
   const a = Math.max(0, Math.floor(allocation));
   const covered = a * deposits;
   const shortfall = Math.max(0, plan.amount - covered);

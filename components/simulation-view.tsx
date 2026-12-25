@@ -75,10 +75,8 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
   const target = Number.isInteger(targetN) && targetN >= 1 && targetN <= 3650 ? targetPlan(items, targetN) : null;
   // Kebutuhan tiap cicilan: setoran minimal per periode agar tagihan terdekatnya terkumpul tepat waktu (sama seperti "Setoran per cicilan").
   const plans = new Map(installmentPlans(toCalcItems(live.map((x) => x.i), data.payments), today).map((p) => [p.id, p]));
-  const needOf = (id: string) => {
-    const plan = plans.get(id);
-    return plan && plan.due ? checkFunding(plan, 0, period, today).needed : 0;
-  };
+  // Hitungan kebutuhan mengikuti tanggal mulai yang tersimpan (bukan hari ini), supaya cocok dengan rencana menyisihkan.
+  const calcStart = settings.poolReady && settings.start ? settings.start : today;
   // Dana yang dimiliki disisihkan otomatis tiap periode sejak tanggal mulai; keadaannya dihitung dari tanggal hari ini.
   const reserve = settings.poolReady && settings.pool > 0 && settings.start
     ? (() => {
@@ -93,7 +91,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
     return monthly.flatMap(({ i }) => {
       const plan = plans.get(i.id);
       if (!plan || !plan.due) return [];
-      const chk = checkFunding(plan, i.allocation ?? 0, period, today);
+      const chk = checkFunding(plan, i.allocation ?? 0, period, today, calcStart);
       // Bila dana terbatas diisi, yang dihitung adalah perkiraan terkumpul pada jatuh tempo sesudah dana habis.
       const proj = reserve?.r.items.find((x) => x.id === i.id)?.projected;
       const limited = proj != null && proj < chk.covered && chk.covered >= plan.amount && proj < plan.amount;
@@ -127,7 +125,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
             <AllocationForm
               period={period} total={settings.total} redistribute={settings.redistribute} hasFlex={flex.length > 0}
               pool={settings.pool} start={settings.start} poolReady={settings.poolReady} today={today}
-              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, need: needOf(i.id), monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
+              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, bill: plans.get(i.id) ? { amount: plans.get(i.id)!.amount, due: plans.get(i.id)!.due, overdue: plans.get(i.id)!.overdue } : null, monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
             />
           </section>
 
@@ -208,6 +206,11 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                           <span className="block text-xs text-slate-600">{t("per {period}", { period: t(period) })}</span>
                         </span>
                       </div>
+                      {!plan.overdue && (
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          {t("Disisihkan {from} sampai {to} · {n} {unit}", { from: fmtDate(calcStart, lang), to: fmtDate(plan.due!, lang), n: chk.deposits, unit: unit(chk.deposits, period) })}
+                        </p>
+                      )}
                       <p className={`mt-1 text-xs font-medium ${chk.enough ? "text-green-700" : "text-red-700"}`}>
                         {chk.enough
                           ? t("Cukup: terkumpul {amount} sebelum jatuh tempo.", { amount: rupiah(chk.covered) })

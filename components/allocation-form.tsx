@@ -4,7 +4,7 @@ import { useState } from "react";
 import { saveAllocation } from "@/lib/actions";
 import { rupiah } from "@/lib/format";
 import { REDISTRIBUTE_LABEL, splitEvenly, splitProportional, type Redistribute } from "@/lib/installment-plan";
-import type { Period } from "@/lib/installment-calc";
+import { neededPerPeriod, type Period } from "@/lib/installment-calc";
 import { ActionForm, SubmitButton } from "./action-form";
 import { useT } from "./lang-provider";
 import { ProviderBadge, type BadgeSource } from "./provider-badge";
@@ -17,8 +17,8 @@ export interface AllocItem {
   allocation: number;
   /** Cicilan bulanan punya jadwal tetap; fleksibel bebas dibayar kapan saja. */
   monthly: boolean;
-  /** Setoran minimal per periode agar tagihan terdekat terkumpul tepat waktu; 0 bila tanpa jatuh tempo. */
-  need: number;
+  /** Tagihan yang dituju (terdekat / tunggakan); null bila tidak ada yang harus dikumpulkan. */
+  bill: { amount: number; due: string | null; overdue: boolean } | null;
   src: BadgeSource;
 }
 
@@ -53,16 +53,20 @@ export function AllocationForm({
   const totalN = total ? Number(total) : 0;
   const free = totalN - sum;
 
+  // Kebutuhan dihitung dari periode dan tanggal mulai yang sedang diisi, jadi langsung berubah saat keduanya diubah.
+  const needs = items.map((i) => (i.bill ? neededPerPeriod(i.bill, period as Period, poolStart || today) : 0));
+  const sumNeed = needs.reduce((s, n) => s + n, 0);
+
   function splitRata() { applySplit(splitEvenly); }
   // Sebesar kebutuhan tiap cicilan; bila dana kurang, bagiannya dikecilkan sebanding (splitProportional membatasi di kebutuhan).
   function splitSetoran() {
     // Dana per periode kosong: pakai total kebutuhan semua cicilan.
     const budget = totalN > 0 ? totalN : sumNeed;
     if (totalN <= 0) setTotal(String(sumNeed));
-    const parts = splitProportional(budget, items.map((i) => i.need));
+    const parts = splitProportional(budget, needs);
     setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
   }
-  const sumNeed = items.reduce((s, i) => s + i.need, 0);
+
   function applySplit(fn: (total: number, caps: number[]) => number[]) {
     const parts = fn(totalN, items.map((i) => i.remaining));
     setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
@@ -95,7 +99,7 @@ export function AllocationForm({
               <input id="al-pool-start" name="pool_start" type="date" className="input" value={poolStart} onChange={(e) => setPoolStart(e.target.value)} />
             </div>
             <p className="-mt-1 text-xs text-slate-600 sm:col-span-2">
-              {t("Dana ini disisihkan otomatis tiap periode sesuai alokasi di bawah, mulai tanggal itu. Hasilnya tampil di kartu Dana yang sudah disisihkan.")}
+              {t("Tanggal mulai dipakai untuk menghitung kebutuhan tiap cicilan (tanggal mulai dan jatuh tempo sama-sama dihitung). Bila dana diisi, dana itu disisihkan otomatis tiap periode sesuai alokasi di bawah dan hasilnya tampil di kartu Dana yang sudah disisihkan.")}
             </p>
           </>
         ) : (
