@@ -6,6 +6,7 @@ import { rupiah } from "@/lib/format";
 import { REDISTRIBUTE_LABEL, splitEvenly, splitProportional, type Redistribute } from "@/lib/installment-plan";
 import { depositsBy, effectiveDue, neededPerPeriod, type Period } from "@/lib/installment-calc";
 import { fmtDate } from "@/lib/format";
+import { priorityPlan, type PriorityInput } from "@/lib/priority";
 import { ActionForm, SubmitButton } from "./action-form";
 import { useLang, useT } from "./lang-provider";
 import { ProviderBadge, type BadgeSource } from "./provider-badge";
@@ -20,6 +21,8 @@ export interface AllocItem {
   monthly: boolean;
   /** Tagihan yang dituju (terdekat / tunggakan); null bila tidak ada yang harus dikumpulkan. */
   bill: { amount: number; due: string | null; overdue: boolean } | null;
+  /** Denda keterlambatan per tagihan (untuk urutan prioritas). */
+  lateFee: number;
   src: BadgeSource;
 }
 
@@ -77,6 +80,20 @@ export function AllocationForm({
   const periods = horizon && horizon >= from ? depositsBy(from, horizon, period as Period) : 0;
   const poolBudget = poolN > 0 && periods > 0 ? Math.floor(poolN / periods) : 0;
 
+  // Urutan prioritas: dana dialokasikan ke cicilan teratas sampai tertutup penuh, lalu berikutnya.
+  const priorityInputs: PriorityInput[] = items.flatMap((i) =>
+    i.bill && needs[items.indexOf(i)] > 0
+      ? [{ id: i.id, name: i.name, amount: i.bill.amount, due: i.bill.overdue ? i.bill.due : effectiveDue(i.bill.due, endUse), overdue: i.bill.overdue, lateFee: i.lateFee }]
+      : [],
+  );
+  const priorityPool = poolN > 0 ? poolN : totalN > 0 && periods > 0 ? totalN * periods : 0;
+  function splitPrioritas() {
+    const plan = priorityPlan(priorityPool, from, period as Period, priorityInputs);
+    const per = new Map(plan.rows.map((r) => [r.id, r.perPeriod]));
+    setTotal(String(plan.rows.reduce((s, r) => s + r.perPeriod, 0)));
+    setAlloc(Object.fromEntries(items.map((i) => [i.id, per.get(i.id) ? String(per.get(i.id)) : ""])));
+  }
+
   function splitRata() { applySplit(splitEvenly); }
   // Sebesar kebutuhan tiap cicilan; bila dana kurang, bagiannya dikecilkan sebanding (splitProportional membatasi di kebutuhan).
   function splitSetoran() {
@@ -125,16 +142,13 @@ export function AllocationForm({
                 {endBad && <p className="mt-1 text-xs text-red-700">{t("Tanggal selesai tidak boleh sebelum tanggal mulai.")}</p>}
                 {endUse && (
                   <p className="mt-1 text-xs text-slate-600">
-                    {t("Menyisihkan {from} sampai {to} ({n} {unit}). Semua cicilan harus terkumpul paling lambat pada tanggal itu.", { from: fmtDate(from, lang), to: fmtDate(endUse, lang), n: depositsBy(from, endUse, period as Period), unit: t(period) })}
+                    {t("{from} sampai {to} · {n} {unit}", { from: fmtDate(from, lang), to: fmtDate(endUse, lang), n: depositsBy(from, endUse, period as Period), unit: t(period) })}
                   </p>
                 )}
               </div>
             ) : (
               <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 sm:col-span-2">{t("Kolom tanggal selesai butuh SQL Tanggal selesai. Jalankan dulu di Supabase.")}</p>
             )}
-            <p className="-mt-1 text-xs text-slate-600 sm:col-span-2">
-              {t("Tanggal mulai dipakai untuk menghitung kebutuhan tiap cicilan (tanggal mulai dan jatuh tempo sama-sama dihitung). Bila dana diisi, dana itu disisihkan otomatis tiap periode sesuai alokasi di bawah dan hasilnya tampil di kartu Dana yang sudah disisihkan.")}
-            </p>
           </>
         ) : (
           <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 sm:col-span-2">{t("Kolom dana yang dimiliki butuh SQL Dana disisihkan. Jalankan dulu di Supabase.")}</p>
@@ -146,9 +160,6 @@ export function AllocationForm({
               id="al-redis" name="redistribute" value={redistribute} onChange={setRedistribute} title={t("Alihkan alokasi yang bebas")}
               options={(Object.keys(REDISTRIBUTE_LABEL) as Redistribute[]).map((k) => ({ value: k, label: t(REDISTRIBUTE_LABEL[k]) }))}
             />
-            <p className="mt-1 text-xs text-slate-600">
-              {t("Bila menyala, dana yang belum dialokasikan dan yang dilepas cicilan yang sudah lunas dipakai untuk mempercepat cicilan lain.")}
-            </p>
           </div>
         ) : (
           <input type="hidden" name="redistribute" value={redistribute} />
@@ -162,17 +173,13 @@ export function AllocationForm({
         <button type="button" onClick={splitSetoran} disabled={sumNeed <= 0} className="btn-ghost btn-sm">
           {t("Bagi sesuai setoran")}
         </button>
-        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu; bila dana yang dimiliki diisi, anggaran per periode = dana ÷ jumlah periode. Angkanya masih bisa diubah.")}</span>
+        <button type="button" onClick={splitPrioritas} disabled={priorityPool <= 0 || priorityInputs.length === 0} className="btn-ghost btn-sm">
+          {t("Bagi sesuai prioritas")}
+        </button>
       </div>
       {poolBudget > 0 && sumNeed > 0 && (
         <p className="text-xs text-slate-600">
           {t("Dana {pool} ÷ {n} {unit} = {budget} per {period}.", { pool: rupiah(poolN), n: periods, unit: t(period), budget: rupiah(poolBudget), period: t(period) })}
-        </p>
-      )}
-      {sumNeed > 0 && (
-        <p className="text-xs text-slate-600">
-          {t("Kebutuhan semua cicilan: {amount} per {period}.", { amount: rupiah(sumNeed), period: t(period) })}{" "}
-          {totalN > 0 && totalN < sumNeed ? <span className="font-medium text-red-700">{t("Dana kurang {amount} dari kebutuhan.", { amount: rupiah(sumNeed - totalN) })}</span> : null}
         </p>
       )}
 

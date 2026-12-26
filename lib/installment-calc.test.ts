@@ -250,3 +250,19 @@ describe("effectiveDue (tanggal selesai menyisihkan)", () => {
     expect(neededPerPeriod({ amount: 54_400, due, overdue: false }, "hari", "2026-12-23")).toBe(1_814);
   });
 });
+
+describe("denda tidak ditambahkan ke tagihan yang belum jatuh tempo", () => {
+  const item: CalcInstallment = {
+    id: "x", name: "X", row: { type: "bulanan", monthly_amount: 500_000, due_day: 25, start_date: "2026-12-25", tenor: 2, late_fee: 30_000, total_debt: null, borrowed_on: null, due_on: null },
+    paid: 0,
+  };
+  it("installmentPlans: tagihan mendatang tanpa denda, tunggakan dengan denda", () => {
+    expect(installmentPlans([item], "2026-12-20")[0].amount).toBe(500_000);
+    const late = installmentPlans([item], "2026-12-30")[0];
+    expect(late.overdue).toBe(true);
+    expect(late.amount).toBe(530_000);
+  });
+  it("nearestDue memakai tanggal hari ini untuk denda", () => {
+    expect(nearestDue([item], "2026-12-20")?.amount).toBe(500_000);
+  });
+});

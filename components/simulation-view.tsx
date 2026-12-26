@@ -11,6 +11,7 @@ import { fmtDate, rupiah } from "@/lib/format";
 import { checkFunding, effectiveDue, installmentPlans, toCalcItems, type Period } from "@/lib/installment-calc";
 import { REDISTRIBUTE_LABEL, simulate, targetPlan, type PlanItem, type Redistribute } from "@/lib/installment-plan";
 import { isIsoDate, summarize } from "@/lib/installments";
+import { priorityPlan } from "@/lib/priority";
 import { reserveProgress } from "@/lib/reserve";
 import { getLang, getT } from "@/lib/i18n/server";
 
@@ -90,6 +91,16 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
         return rItems.length > 0 ? { rItems, r: reserveProgress(settings.pool, settings.start!, today, period, rItems) } : null;
       })()
     : null;
+  // Saran urutan pelunasan: dana yang dimiliki dialokasikan menurut prioritas (tunggakan, denda, jatuh tempo, tagihan kecil).
+  const priority = settings.poolReady && settings.pool > 0
+    ? (() => {
+        const inputs = live.flatMap(({ i }) => {
+          const plan = plans.get(i.id);
+          return plan && (plan.overdue || plan.due) ? [{ id: i.id, name: i.name, amount: plan.amount, due: dueFor(plan), overdue: plan.overdue, lateFee: i.late_fee ?? 0 }] : [];
+        });
+        return inputs.length > 0 ? priorityPlan(settings.pool, calcStart, period, inputs) : null;
+      })()
+    : null;
   const monthlyChecks = (() => {
     return monthly.flatMap(({ i }) => {
       const plan = plans.get(i.id);
@@ -112,7 +123,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
       {back}
       <header>
         <h1 className="text-xl font-bold">{t("Alokasi & simulasi lunas")}</h1>
-        <p className="text-sm text-slate-600">{t("Atur berapa yang disisihkan tiap {period}, bagi ke semua cicilan, lalu lihat apakah cukup dan kapan lunas.", { period: t(period) })}</p>
+        <p className="text-sm text-slate-600">{t("Bagi dana ke semua cicilan dan lihat cukup tidaknya.")}</p>
       </header>
 
       {live.length === 0 ? (
@@ -129,11 +140,42 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
             <AllocationForm
               period={period} total={settings.total} redistribute={settings.redistribute} hasFlex={flex.length > 0}
               pool={settings.pool} start={settings.start} poolReady={settings.poolReady} end={settings.end} endReady={settings.endReady} today={today}
-              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, bill: plans.get(i.id) ? { amount: plans.get(i.id)!.amount, due: plans.get(i.id)!.due, overdue: plans.get(i.id)!.overdue } : null, monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
+              items={live.map(({ i, remaining }) => ({ id: i.id, name: i.name, remaining, allocation: i.allocation ?? 0, lateFee: i.late_fee ?? 0, bill: plans.get(i.id) ? { amount: plans.get(i.id)!.amount, due: plans.get(i.id)!.due, overdue: plans.get(i.id)!.overdue } : null, monthly: i.type === "bulanan", src: badgeSource(i, data.providers) }))}
             />
           </section>
 
           <div className="min-w-0 space-y-4">
+            {priority && (
+              <section className="card space-y-3" aria-label={t("Saran urutan pelunasan")}>
+                <h2 className="text-sm font-semibold">{t("Saran urutan pelunasan")}</h2>
+                <ol className="divide-y divide-slate-100 text-sm">
+                  {priority.rows.map((r) => (
+                    <li key={r.id} className="flex items-start gap-3 py-2.5">
+                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold tabular-nums">{r.rank}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{r.name}</span>
+                        <span className="block text-xs text-slate-600">
+                          {r.overdue ? t("Sudah jatuh tempo") : r.lateFee > 0 ? t("Denda {amount}", { amount: rupiah(r.lateFee) }) : t("Jatuh tempo {date}", { date: fmtDate(r.due!, lang) })}
+                          {!r.overdue && r.lateFee > 0 ? ` · ${fmtDate(r.due!, lang)}` : ""}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block whitespace-nowrap text-sm font-semibold tabular-nums">{rupiah(r.funded)}<span className="text-xs font-normal text-slate-600"> / {rupiah(r.amount)}</span></span>
+                        <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.status === "penuh" ? "bg-green-50 text-green-800" : r.status === "sebagian" ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-700"}`}>
+                          {r.status === "penuh" ? t("Tutup penuh") : r.status === "sebagian" ? t("Sebagian") : t("Belum tertutup")}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className={`text-xs font-medium ${priority.short > 0 ? "text-red-700" : "text-green-700"}`}>
+                  {priority.short > 0
+                    ? t("{n} dari {total} tertutup penuh. Kurang {amount}.", { n: priority.fullCount, total: priority.rows.length, amount: rupiah(priority.short) })
+                    : t("Semua tertutup penuh. Sisa dana {amount}.", { amount: rupiah(priority.leftover) })}
+                </p>
+              </section>
+            )}
+
             {reserve && (
               <section className="card space-y-3" aria-label={t("Dana yang sudah disisihkan")}>
                 <h2 className="text-sm font-semibold">{t("Dana yang sudah disisihkan")}</h2>
@@ -183,12 +225,12 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                         : t("Dana tidak cukup untuk satu setoran penuh."))
                     : t("Dana cukup sampai semua target tercapai.")}
                 </p>
-                <p className="text-xs text-slate-600">{t("Ini hitungan di layar: saldo dompet tidak berpindah. Angkanya bertambah sendiri tiap periode.")}</p>
+                <p className="text-xs text-slate-600">{t("Hitungan di layar; saldo dompet tidak berpindah.")}</p>
                 <form action={clearAllocPool} className="border-t border-slate-100 pt-3">
                   <SubmitButton className="btn-danger btn-sm" pendingText="Menghapus…">
                     <Icon name="trash" className="size-4" /> {t("Hapus dana")}
                   </SubmitButton>
-                  <p className="mt-2 text-xs text-slate-600">{t("Mengosongkan dana dan tanggal mulai supaya bisa diisi ulang di atas. Alokasi tiap cicilan tidak ikut terhapus.")}</p>
+                  <p className="mt-2 text-xs text-slate-600">{t("Alokasi tiap cicilan tetap tersimpan.")}</p>
                 </form>
               </section>
             )}
@@ -228,7 +270,7 @@ export async function SimulationView({ data, settings, sp, today }: { data: Data
                     </li>
                   ))}
                 </ul>
-                <p className="text-xs text-slate-600">{t("Hanya panduan: pembayaran tetap kamu catat di rincian tiap cicilan. Hasil ini dihitung dari alokasi yang sudah disimpan.")}</p>
+                <p className="text-xs text-slate-600">{t("Panduan saja. Dihitung dari alokasi yang tersimpan.")}</p>
               </section>
             )}
 

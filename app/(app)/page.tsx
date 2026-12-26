@@ -150,7 +150,7 @@ export default async function Dashboard() {
 
           {showCicilan && (
             <InstallmentCard
-              nearest={nearestDue(calcItems)} monthRemaining={cicilanMonth.obligation}
+              nearest={nearestDue(calcItems, todayKey)} monthRemaining={cicilanMonth.obligation}
               today={cicilanToday} endOfMonthResult={cicilanMonth} fundTotal={fundTotal} hasFund={funds.length > 0}
             />
           )}

@@ -53,7 +53,7 @@ export default async function Cicilan({ searchParams }: { searchParams: Promise<
 
   // Kalkulator kurang/lebih. Tanggal bawaan: tagihan terdekat, atau hari ini.
   const itemsNow = toCalcItems(data.installments, data.payments);
-  const near = nearestDue(itemsNow);
+  const near = nearestDue(itemsNow, today);
   const reqDate = one(sp.sampai);
   const asOf = isIsoDate(reqDate) ? reqDate : near?.due && near.due >= today ? near.due : today;
   const per = (["hari", "minggu", "bulan"].includes(one(sp.per) ?? "") ? one(sp.per) : "minggu") as Period;

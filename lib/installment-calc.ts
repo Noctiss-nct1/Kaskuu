@@ -24,12 +24,12 @@ export interface Line {
  * Bulanan: sisa tiap tagihan yang jatuh tempo pada atau sebelum `asOf`.
  * Fleksibel: seluruh sisa utang, dihitung sejak mulai pinjam / jatuh tempo (bila diisi).
  */
-export function obligationLines(c: CalcInstallment, asOf: string): Line[] {
+export function obligationLines(c: CalcInstallment, asOf: string, feeDate: string = asOf): Line[] {
   const r = c.row;
   if (r.type === "bulanan") {
     const bills = buildBills(
       { amount: Number(r.monthly_amount), dueDay: Number(r.due_day), start: r.start_date!, tenor: Number(r.tenor), lateFee: Number(r.late_fee ?? 0) },
-      c.paid, asOf,
+      c.paid, feeDate,
     );
     return bills.filter((b) => b.due <= asOf && b.remaining > 0).map((b) => ({ id: c.id, name: c.name, due: b.due, amount: b.remaining }));
   }
@@ -191,8 +191,8 @@ export function endOfMonth(date: string): string {
 }
 
 /** Tagihan terdekat yang belum lunas dari semua cicilan (menurut tanggal jatuh tempo). */
-export function nearestDue(items: CalcInstallment[]): Line | null {
-  const lines = items.flatMap((c) => obligationLines(c, "9999-12-31")).filter((l) => l.due);
+export function nearestDue(items: CalcInstallment[], today?: string): Line | null {
+  const lines = items.flatMap((c) => obligationLines(c, "9999-12-31", today)).filter((l) => l.due);
   lines.sort((a, b) => a.due!.localeCompare(b.due!));
   return lines[0] ?? null;
 }
@@ -234,7 +234,8 @@ export interface InstallmentPlan {
 export function installmentPlans(items: CalcInstallment[], today: string): InstallmentPlan[] {
   const out: InstallmentPlan[] = [];
   for (const c of items) {
-    const lines = obligationLines(c, "9999-12-31");
+    // Denda hanya untuk tagihan yang memang sudah lewat tempo hari ini, bukan untuk tagihan mendatang.
+    const lines = obligationLines(c, "9999-12-31", today);
     if (lines.length === 0) continue;
     const dated = lines.filter((l) => l.due).sort((a, b) => a.due!.localeCompare(b.due!));
     if (dated.length === 0) {
