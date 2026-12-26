@@ -66,12 +66,23 @@ export function AllocationForm({
   const needs = items.map((i) => (i.bill ? neededPerPeriod({ ...i.bill, due: i.bill.overdue ? i.bill.due : effectiveDue(i.bill.due, endUse) }, period as Period, from) : 0));
   const sumNeed = needs.reduce((s, n) => s + n, 0);
 
+  // Dana yang dimiliki dibagi jumlah periode sampai tanggal selesai (atau jatuh tempo terakhir bila tanggal selesai kosong).
+  const poolN = pool ? Number(pool) : 0;
+  const lastDue = items.reduce<string | null>((m, i, k) => {
+    if (!i.bill || needs[k] <= 0 || i.bill.overdue || !i.bill.due) return m;
+    const d = effectiveDue(i.bill.due, endUse)!;
+    return !m || d > m ? d : m;
+  }, null);
+  const horizon = endUse ?? lastDue;
+  const periods = horizon && horizon >= from ? depositsBy(from, horizon, period as Period) : 0;
+  const poolBudget = poolN > 0 && periods > 0 ? Math.floor(poolN / periods) : 0;
+
   function splitRata() { applySplit(splitEvenly); }
   // Sebesar kebutuhan tiap cicilan; bila dana kurang, bagiannya dikecilkan sebanding (splitProportional membatasi di kebutuhan).
   function splitSetoran() {
-    // Dana per periode kosong: pakai total kebutuhan semua cicilan.
-    const budget = totalN > 0 ? totalN : sumNeed;
-    if (totalN <= 0) setTotal(String(sumNeed));
+    // Anggaran per periode: dana yang dimiliki ÷ jumlah periode; bila tidak ada, isian "Dana yang disisihkan"; bila kosong, total kebutuhan.
+    const budget = poolBudget > 0 ? poolBudget : totalN > 0 ? totalN : sumNeed;
+    setTotal(String(budget));
     const parts = splitProportional(budget, needs);
     setAlloc(Object.fromEntries(items.map((i, k) => [i.id, parts[k] ? String(parts[k]) : ""])));
   }
@@ -151,8 +162,13 @@ export function AllocationForm({
         <button type="button" onClick={splitSetoran} disabled={sumNeed <= 0} className="btn-ghost btn-sm">
           {t("Bagi sesuai setoran")}
         </button>
-        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu. Angkanya masih bisa diubah.")}</span>
+        <span className="text-xs text-slate-600">{t("Bagi rata: sama besar. Bagi sesuai setoran: sebesar kebutuhan tiap cicilan agar tagihannya terkumpul tepat waktu; bila dana yang dimiliki diisi, anggaran per periode = dana ÷ jumlah periode. Angkanya masih bisa diubah.")}</span>
       </div>
+      {poolBudget > 0 && sumNeed > 0 && (
+        <p className="text-xs text-slate-600">
+          {t("Dana {pool} ÷ {n} {unit} = {budget} per {period}.", { pool: rupiah(poolN), n: periods, unit: t(period), budget: rupiah(poolBudget), period: t(period) })}
+        </p>
+      )}
       {sumNeed > 0 && (
         <p className="text-xs text-slate-600">
           {t("Kebutuhan semua cicilan: {amount} per {period}.", { amount: rupiah(sumNeed), period: t(period) })}{" "}
